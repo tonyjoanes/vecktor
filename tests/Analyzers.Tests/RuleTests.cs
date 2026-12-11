@@ -1,0 +1,99 @@
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp.Testing;
+using Microsoft.CodeAnalysis.Testing;
+using Xunit;
+
+namespace Vektor.Analyzers.Tests
+{
+    public class RuleTests
+    {
+        private static Task Run<TAnalyzer>(string source, params DiagnosticResult[] expected)
+            where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
+        {
+            var test = new CSharpAnalyzerTest<TAnalyzer, Microsoft.CodeAnalysis.Testing.Verifiers.XUnitVerifier>
+            {
+                TestCode = HoistUsings(source),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            };
+            test.ExpectedDiagnostics.AddRange(expected);
+            return test.RunAsync();
+        }
+
+        // Stubs are prepended in tests; usings must come first, so hoist them.
+        private static string HoistUsings(string source)
+        {
+            var lines = source.Replace("\r", "").Split('\n');
+            var usings = new System.Text.StringBuilder();
+            var rest = new System.Text.StringBuilder();
+            foreach (var l in lines)
+                (l.StartsWith("using ") ? usings : rest).AppendLine(l);
+            return usings.ToString() + rest;
+        }
+
+        private static DiagnosticResult D(string id) => new DiagnosticResult(id, Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
+
+        [Fact]
+        public Task Sec001_flags_unannotated_action() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
+using Microsoft.AspNetCore.Mvc;
+public class C : ControllerBase { [HttpGet] public int {|#0:Get|}() => 1; }",
+            D("SEC001").WithLocation(0).WithArguments("Get"));
+
+        [Fact]
+        public Task Sec001_allows_authorize_and_anonymous() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+[Authorize] public class A : ControllerBase { [HttpGet] public int Get() => 1; }
+public class B : ControllerBase { [HttpGet][AllowAnonymous] public int Get() => 1; public int Helper() => 2; }");
+
+        [Fact]
+        public Task Sec002_flags_typenamehandling_all() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
+using Newtonsoft.Json;
+class C { object M() => new JsonSerializerSettings { {|#0:TypeNameHandling = TypeNameHandling.All|} }; }",
+            D("SEC002").WithLocation(0));
+
+        [Fact]
+        public Task Sec002_allows_none() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
+using Newtonsoft.Json;
+class C { object M() => new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None }; }");
+
+        [Fact]
+        public Task Sec003_flags_interpolated_sql() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using System.Data.SqlClient;
+class C { void M(string n) { var c = new SqlCommand({|#0:$""select * from t where n = '{n}'""|}); } }",
+            D("SEC003").WithLocation(0).WithArguments("SqlCommand"));
+
+        [Fact]
+        public Task Sec003_flags_concatenated_ef_raw() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+class C { void M(object db, string n) { db.ExecuteSqlRaw({|#0:""delete from t where n = "" + n|}); } }",
+            D("SEC003").WithLocation(0).WithArguments("ExecuteSqlRaw"));
+
+        [Fact]
+        public Task Sec003_allows_constants() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using System.Data.SqlClient;
+class C { const string Q = ""select 1""; void M() { var c = new SqlCommand(Q + "" where 1=1""); } }");
+
+        [Fact]
+        public Task Sec004_flags_random_for_token() => Run<WeakRandomAnalyzer>(@"
+class C { string GenerateToken() { var r = {|#0:new System.Random()|}; return r.Next().ToString(); } }",
+            D("SEC004").WithLocation(0));
+
+        [Fact]
+        public Task Sec004_ignores_non_security_random() => Run<WeakRandomAnalyzer>(@"
+class Shuffler { int Pick() { var r = new System.Random(); return r.Next(); } }");
+
+        [Fact]
+        public Task Sec005_flags_hardcoded_password() => Run<HardcodedSecretAnalyzer>(@"
+class C { string password = {|#0:""hunter2-secret""|}; }",
+            D("SEC005").WithLocation(0).WithArguments("password"));
+
+        [Fact]
+        public Task Sec005_flags_connection_string() => Run<HardcodedSecretAnalyzer>(@"
+class C { string Cs() => {|#0:""Server=db;User Id=sa;Password=abc123;""|}; }",
+            D("SEC005").WithLocation(0).WithArguments("string literal"));
+
+        [Fact]
+        public Task Sec005_ignores_config_key_names() => Run<HardcodedSecretAnalyzer>(@"
+class C { string tokenKey = ""Auth:Token""; string empty = """"; }");
+    }
+}

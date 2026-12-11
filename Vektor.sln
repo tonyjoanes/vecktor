@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{F0B324FC-0B72-4128-897D-6FC3FBEB09C4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vektor.Analyzers", "src\Analyzers\Vektor.Analyzers.csproj", "{FCCD3867-24C5-49D8-BA10-936254664E50}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{60AF33EE-AAD3-40CA-ACE1-A885AAE6EDEA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vektor.Analyzers.Tests", "tests\Analyzers.Tests\Vektor.Analyzers.Tests.csproj", "{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FCCD3867-24C5-49D8-BA10-936254664E50}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FCCD3867-24C5-49D8-BA10-936254664E50}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FCCD3867-24C5-49D8-BA10-936254664E50}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FCCD3867-24C5-49D8-BA10-936254664E50}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{FCCD3867-24C5-49D8-BA10-936254664E50} = {F0B324FC-0B72-4128-897D-6FC3FBEB09C4}
+		{6EC3FA2E-CE7A-4AFD-A41C-4CA1D9565371} = {60AF33EE-AAD3-40CA-ACE1-A885AAE6EDEA}
+	EndGlobalSection
+EndGlobal
