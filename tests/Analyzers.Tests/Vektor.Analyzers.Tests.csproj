@@ -9,8 +9,12 @@
     <PackageReference Include="xunit" Version="2.4.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing.XUnit" Version="1.1.2" />
-  <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" /></ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+  </ItemGroup>
+  <!-- Analyzer assembly for the unit tests; the dogfooding reference comes from Directory.Build.props. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Analyzers\Vektor.Analyzers.csproj" />
-  <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" /></ItemGroup>
+    <Reference Include="Vektor.Analyzers">
+      <HintPath>$(MSBuildThisFileDirectory)../../src/Analyzers/bin/$(Configuration)/netstandard2.0/Vektor.Analyzers.dll</HintPath>
+    </Reference>
+  </ItemGroup>
 </Project>
