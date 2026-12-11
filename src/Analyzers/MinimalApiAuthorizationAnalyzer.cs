@@ -67,8 +67,7 @@ namespace Vektor.Analyzers
                 ISymbol? handler = null;
                 if (value is IAnonymousFunctionOperation lambda) handler = lambda.Symbol;
                 else if (value is IMethodReferenceOperation mr) handler = mr.Method;
-                if (handler != null && handler.GetAttributes().Any(a =>
-                        a.AttributeClass?.Name == "AuthorizeAttribute" || a.AttributeClass?.Name == "AllowAnonymousAttribute"))
+                if (handler != null && AuthAttributes.Has(handler))
                     return true;
             }
             return false;

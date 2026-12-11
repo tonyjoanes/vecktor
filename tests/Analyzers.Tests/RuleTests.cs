@@ -85,6 +85,14 @@ class P {
 }");
 
         [Fact]
+        public Task Sec001_accepts_custom_authorization_attributes() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
+using Microsoft.AspNetCore.Mvc;
+public class AuthorizeAdminAttribute : System.Attribute {}
+public class CheckPermissionAttribute : System.Attribute {}
+[AuthorizeAdmin] public class A : ControllerBase { [HttpGet] public int Get() => 1; }
+public class B : ControllerBase { [HttpGet][CheckPermission] public int Get() => 1; }");
+
+        [Fact]
         public Task Sec002_flags_typenamehandling_all() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
 using Newtonsoft.Json;
 class C { object M() => new JsonSerializerSettings { {|#0:TypeNameHandling = TypeNameHandling.All|} }; }",
@@ -113,6 +121,16 @@ using System.Data.SqlClient;
 class C { const string Q = ""select 1""; void M() { var c = new SqlCommand(Q + "" where 1=1""); } }");
 
         [Fact]
+        public Task Sec003_trusts_injected_config_members_but_not_parameters() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using System.Data.SqlClient;
+class Cfg { public string Table { get; set; } = """"; }
+class C {
+  readonly Cfg _cfg = new Cfg();
+  void Ok() { var c = new SqlCommand($""truncate table {_cfg.Table}""); }
+  void Bad(string t) { var c = new SqlCommand({|#0:$""truncate table {t}""|}); }
+}", D("SEC003").WithLocation(0).WithArguments("SqlCommand"));
+
+        [Fact]
         public Task Sec004_flags_random_for_token() => Run<WeakRandomAnalyzer>(@"
 class C { string GenerateToken() { var r = {|#0:new System.Random()|}; return r.Next().ToString(); } }",
             D("SEC004").WithLocation(0));
@@ -130,6 +148,10 @@ class C { string password = {|#0:""hunter2-secret""|}; }",
         public Task Sec005_flags_connection_string() => Run<HardcodedSecretAnalyzer>(@"
 class C { string Cs() => {|#0:""Server=db;User Id=sa;Password=abc123;""|}; }",
             D("SEC005").WithLocation(0).WithArguments("string literal"));
+
+        [Fact]
+        public Task Sec005_ignores_route_and_template_names() => Run<HardcodedSecretAnalyzer>(@"
+class C { const string PASSWORD_RECOVERY = ""PasswordRecovery""; const string PasswordTemplate = ""Customer.PasswordRecovery""; }");
 
         [Fact]
         public Task Sec005_ignores_config_key_names() => Run<HardcodedSecretAnalyzer>(@"
