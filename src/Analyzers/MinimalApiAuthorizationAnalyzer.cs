@@ -37,13 +37,24 @@ namespace Vektor.Analyzers
                 method.ContainingType?.Name != "EndpointRouteBuilderExtensions" ||
                 method.ContainingNamespace?.ToDisplayString() != "Microsoft.AspNetCore.Builder") return;
 
-            if (ChainedAfter(inv) || HandlerHasAttribute(inv) || ReceiverIsSecured(inv, context.Compilation, 0)) return;
+            if (ReturnsEndpointBuilder(context.ContainingSymbol) || ChainedAfter(inv) || HandlerHasAttribute(inv) || ReceiverIsSecured(inv, context.Compilation, 0)) return;
 
             var location = (inv.Syntax as Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax)?.Expression is
                 Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax ma
                 ? ma.Name.GetLocation()
                 : inv.Syntax.GetLocation();
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.MissingAuthorization, location, method.Name));
+        }
+
+        /// <summary>
+        /// Helpers such as MapOrdersApi(this IEndpointRouteBuilder app) that return the builder or group leave
+        /// authorization to the caller (app.MapOrdersApi().RequireAuthorization()), which we cannot see from here.
+        /// </summary>
+        private static bool ReturnsEndpointBuilder(ISymbol? containing)
+        {
+            if (!(containing is IMethodSymbol m) || !(m.ReturnType is INamedTypeSymbol rt)) return false;
+            bool Is(INamedTypeSymbol t) => t.Name == "IEndpointRouteBuilder" || t.Name == "IEndpointConventionBuilder";
+            return Is(rt) || rt.AllInterfaces.Any(Is);
         }
 
         /// <summary>app.MapGet(...).RequireAuthorization() — the call is the receiver of an auth call further up.</summary>

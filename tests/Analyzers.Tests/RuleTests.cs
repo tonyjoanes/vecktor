@@ -94,6 +94,12 @@ public class CheckPermissionAttribute : System.Attribute {}
 public class B : ControllerBase { [HttpGet][CheckPermission] public int Get() => 1; }");
 
         [Fact]
+        public Task Sec001_minimal_api_leaves_returned_groups_to_the_caller() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+static class Orders { public static RouteGroupBuilder MapOrders(this IEndpointRouteBuilder app) {
+  var api = app.MapGroup(""/o""); api.MapGet(""/"", () => ""x""); return api; } }");
+
+        [Fact]
         public Task Sec002_flags_typenamehandling_all() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
 using Newtonsoft.Json;
 class C { object M() => new JsonSerializerSettings { {|#0:TypeNameHandling = TypeNameHandling.All|} }; }",
