@@ -1,0 +1,11 @@
+<Project>
+  <!-- Dogfooding: every project except the analyzers themselves is checked by Vektor.Analyzers.
+       Security findings (SEC*) fail the build. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Vektor.Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Analyzers/Vektor.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Vektor.Analyzers'">
+    <WarningsAsErrors>$(WarningsAsErrors);SEC001;SEC002;SEC003;SEC004;SEC005</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
