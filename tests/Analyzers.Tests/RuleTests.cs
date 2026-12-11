@@ -45,6 +45,45 @@ using Microsoft.AspNetCore.Authorization;
 [Authorize] public class A : ControllerBase { [HttpGet] public int Get() => 1; }
 public class B : ControllerBase { [HttpGet][AllowAnonymous] public int Get() => 1; public int Helper() => 2; }");
 
+        private const string Minimal = @"
+namespace Microsoft.AspNetCore.Builder {
+  public interface IEndpointRouteBuilder {}
+  public interface IEndpointConventionBuilder {}
+  public class RouteHandlerBuilder : IEndpointConventionBuilder {}
+  public class RouteGroupBuilder : IEndpointRouteBuilder, IEndpointConventionBuilder {}
+  public static class EndpointRouteBuilderExtensions {
+    public static RouteHandlerBuilder MapGet(this IEndpointRouteBuilder b, string p, System.Delegate h) => new RouteHandlerBuilder();
+    public static RouteGroupBuilder MapGroup(this IEndpointRouteBuilder b, string p) => new RouteGroupBuilder();
+  }
+  public static class AuthExt {
+    public static T RequireAuthorization<T>(this T b) where T : IEndpointConventionBuilder => b;
+    public static T AllowAnonymous<T>(this T b) where T : IEndpointConventionBuilder => b;
+  }
+}
+namespace Microsoft.AspNetCore.Authorization { public class AuthorizeAttribute : System.Attribute {} }
+";
+
+        [Fact]
+        public Task Sec001_minimal_api_flags_unsecured_endpoint() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+class P { void M(IEndpointRouteBuilder app) { app.{|#0:MapGet|}(""/x"", () => ""hi""); } }",
+            D("SEC001").WithLocation(0).WithArguments("MapGet"));
+
+        [Fact]
+        public Task Sec001_minimal_api_accepts_secured_endpoints() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Authorization;
+class P {
+  void M(IEndpointRouteBuilder app) {
+    app.MapGet(""/a"", () => ""hi"").RequireAuthorization();
+    app.MapGet(""/b"", () => ""hi"").AllowAnonymous();
+    app.MapGet(""/c"", [Authorize] () => ""hi"");
+    var group = app.MapGroup(""/g"").RequireAuthorization();
+    group.MapGet(""/d"", () => ""hi"");
+    app.MapGroup(""/h"").AllowAnonymous().MapGet(""/e"", () => ""hi"");
+  }
+}");
+
         [Fact]
         public Task Sec002_flags_typenamehandling_all() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
 using Newtonsoft.Json;

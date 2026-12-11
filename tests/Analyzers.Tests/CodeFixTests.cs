@@ -41,6 +41,26 @@ namespace Microsoft.AspNetCore.Authorization {
             "using Microsoft.AspNetCore.Authorization;\nusing Microsoft.AspNetCore.Mvc;\npublic class C : ControllerBase { [HttpGet]\n    [Authorize]\n    public int Get() => 1; }\n" + Mvc);
 
         [Fact]
+        public Task Sec001_minimal_api_adds_require_authorization() => Fix<MinimalApiAuthorizationAnalyzer, MissingAuthorizationCodeFix>(
+            "using Microsoft.AspNetCore.Builder;\nclass P { void M(IEndpointRouteBuilder app) { app.{|SEC001:MapGet|}(\"/x\", () => \"hi\"); } }\n" + MinimalStub,
+            "using Microsoft.AspNetCore.Builder;\nclass P { void M(IEndpointRouteBuilder app) { app.MapGet(\"/x\", () => \"hi\").RequireAuthorization(); } }\n" + MinimalStub);
+
+        private const string MinimalStub = @"
+namespace Microsoft.AspNetCore.Builder {
+  public interface IEndpointRouteBuilder {}
+  public interface IEndpointConventionBuilder {}
+  public class RouteHandlerBuilder : IEndpointConventionBuilder {}
+  public static class EndpointRouteBuilderExtensions {
+    public static RouteHandlerBuilder MapGet(this IEndpointRouteBuilder b, string p, System.Delegate h) => new RouteHandlerBuilder();
+  }
+  public static class AuthExt {
+    public static T RequireAuthorization<T>(this T b) where T : IEndpointConventionBuilder => b;
+    public static T AllowAnonymous<T>(this T b) where T : IEndpointConventionBuilder => b;
+  }
+}
+";
+
+        [Fact]
         public Task Sec002_sets_none() => Fix<InsecureTypeNameHandlingAnalyzer, InsecureTypeNameHandlingCodeFix>(
             @"using Newtonsoft.Json;
 class C { object M() => new JsonSerializerSettings { {|SEC002:TypeNameHandling = TypeNameHandling.All|} }; }
