@@ -15,7 +15,10 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterSymbolAction(Analyze, SymbolKind.Method);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (!TestProjects.IsTestAssembly(start.Compilation)) start.RegisterSymbolAction(Analyze, SymbolKind.Method);
+            });
         }
 
         private static void Analyze(SymbolAnalysisContext context)

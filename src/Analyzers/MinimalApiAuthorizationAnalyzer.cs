@@ -23,7 +23,10 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterOperationAction(Analyze, OperationKind.Invocation);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (!TestProjects.IsTestAssembly(start.Compilation)) start.RegisterOperationAction(Analyze, OperationKind.Invocation);
+            });
         }
 
         private static void Analyze(OperationAnalysisContext context)

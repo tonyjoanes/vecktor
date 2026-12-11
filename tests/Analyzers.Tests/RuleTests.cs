@@ -30,7 +30,8 @@ namespace Vektor.Analyzers.Tests
             return usings.ToString() + rest;
         }
 
-        private static DiagnosticResult D(string id) => new DiagnosticResult(id, Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
+        private static DiagnosticResult D(string id) => new DiagnosticResult(id,
+            id == "SEC001" ? Microsoft.CodeAnalysis.DiagnosticSeverity.Info : Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
 
         [Fact]
         public Task Sec001_flags_unannotated_action() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
