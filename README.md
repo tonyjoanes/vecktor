@@ -12,7 +12,9 @@ Security-focused Roslyn analyzers for .NET, the first layer of the pipeline in [
 
 ```
 dotnet test
-dotnet pack src/Analyzers -c Release
+dotnet pack src/CodeFixes -c Release
 ```
 
-Phase 1 status: analyzers, tests, docs, CI done. Still open: CodeFixes (`src/CodeFixes`), minimal-API coverage for SEC001, false-positive runs against OSS solutions.
+Phase 1 status: analyzers, code fixes, tests, docs, CI done. Still open: minimal-API coverage for SEC001, false-positive runs against OSS solutions, sample-app install check.
+
+Code fixes: SEC001 (add `[Authorize]` / `[AllowAnonymous]`), SEC002 (set `None`), SEC003 (`*Raw` → `*Interpolated` for interpolated strings), SEC004 (`new Random().Next(..)` → `RandomNumberGenerator.GetInt32`), SEC005 (read from environment variable). The package is `VektorCS.Analyzers`.
