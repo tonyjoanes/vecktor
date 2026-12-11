@@ -13,7 +13,7 @@ namespace Vektor.Analyzers.Tests
             var test = new CSharpAnalyzerTest<TAnalyzer, Microsoft.CodeAnalysis.Testing.Verifiers.XUnitVerifier>
             {
                 TestCode = HoistUsings(source),
-                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
             };
             test.ExpectedDiagnostics.AddRange(expected);
             return test.RunAsync();
