@@ -15,6 +15,29 @@ dotnet test
 dotnet pack src/CodeFixes -c Release
 ```
 
-Phase 1 status: analyzers (incl. minimal-API SEC001), code fixes, tests, docs and CI are done, and the package installs and fires in a real ASP.NET Core 10 app. Still open: false-positive runs against 5 open-source solutions.
+Status: analyzers (incl. minimal-API SEC001), code fixes, tests, docs and CI are done, and the package installs and fires in a real ASP.NET Core 10 app. Still open: false-positive runs against 5 open-source solutions.
 
 Code fixes: SEC001 (add `[Authorize]` / `[AllowAnonymous]`, or `.RequireAuthorization()` / `.AllowAnonymous()` on minimal APIs), SEC002 (set `None`), SEC003 (`*Raw` → `*Interpolated` for interpolated strings), SEC004 (`new Random().Next(..)` → `RandomNumberGenerator.GetInt32`), SEC005 (read from environment variable). The package is `VektorCS.Analyzers`.
+
+## CLI (`vektor`)
+
+Phase 2 of the plan: one command that runs the Roslyn analyzers, [OSV-Scanner](https://github.com/google/osv-scanner),
+[Semgrep](https://semgrep.dev) and [Gitleaks](https://github.com/gitleaks/gitleaks), and merges everything into one
+deduplicated SARIF 2.1.0 file plus a terminal summary.
+
+```
+dotnet tool install -g VektorCS.Cli
+vektor scan                    # current folder: builds the .sln/.slnx/.csproj, runs every scanner found on PATH
+vektor scan src/App.sln -o results.sarif --fail-on warning
+vektor scan --only build       # just the Roslyn rules
+```
+
+- **Roslyn rules** run through `dotnet build` with SARIF logging switched on for every project. The analyzer is
+  injected into the build, so projects don't need to reference the NuGet package (`--no-inject` to turn that off).
+  Only security diagnostics are kept (SEC*, CA2100, CA3xxx, CA5xxx); `--all-build-diagnostics` keeps everything.
+- **External tools** are detected on `PATH` (or `--osv-path`, `--semgrep-path`, `--gitleaks-path`). A missing tool is
+  reported as skipped, never as a failure. Gitleaks runs with `--redact` so the SARIF never contains the secret.
+- **Merge**: paths become repo-relative, runs from the same tool collapse into one, duplicates are dropped, and unused rules are pruned.
+- **Exit codes**: `0` ok, `1` findings at or above `--fail-on` (default `error`), `2` a scanner failed, `64` usage error.
+
+Not yet done: auto-downloading the external tools, and the CVE reachability correlation (Phase 3).
