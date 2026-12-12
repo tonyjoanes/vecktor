@@ -63,10 +63,43 @@ namespace Vektor.Analyzers
             if (op is IInterpolatedStringOperation interp)
             {
                 foreach (var part in interp.Parts)
-                    if (part is IInterpolationOperation i && !Unwrap(i.Expression).ConstantValue.HasValue) return true;
+                    if (part is IInterpolationOperation i && IsUntrusted(i.Expression)) return true;
                 return false;
             }
-            return op is IBinaryOperation bin && bin.OperatorKind == BinaryOperatorKind.Add;
+            return op is IBinaryOperation bin && bin.OperatorKind == BinaryOperatorKind.Add &&
+                   (IsUntrusted(bin.LeftOperand) || IsUntrusted(bin.RightOperand) || IsDynamic(bin.LeftOperand) || IsDynamic(bin.RightOperand));
+        }
+
+        /// <summary>
+        /// Constants and members of this instance (injected configuration such as schema/table names, which cannot be
+        /// parameterized anyway) are trusted. Parameters, locals and anything computed are not.
+        /// </summary>
+        private static bool IsUntrusted(IOperation op)
+        {
+            op = Unwrap(op);
+            if (op.ConstantValue.HasValue) return false;
+            switch (op)
+            {
+                case IFieldReferenceOperation f: return !IsThisRooted(f.Instance) && !f.Field.IsStatic;
+                case IPropertyReferenceOperation p: return !IsThisRooted(p.Instance) && !p.Property.IsStatic;
+                case IInvocationOperation inv when inv.TargetMethod.Name == "nameof": return false;
+                default: return true;
+            }
+        }
+
+        private static bool IsThisRooted(IOperation? op)
+        {
+            while (op != null)
+            {
+                switch (Unwrap(op))
+                {
+                    case IInstanceReferenceOperation _: return true;
+                    case IFieldReferenceOperation f: op = f.Instance; break;
+                    case IPropertyReferenceOperation p: op = p.Instance; break;
+                    default: return false;
+                }
+            }
+            return false;
         }
 
         private static IOperation Unwrap(IOperation op)

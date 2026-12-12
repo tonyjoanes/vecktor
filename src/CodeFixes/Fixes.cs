@@ -37,11 +37,29 @@ namespace Vektor.CodeFixes
         public override async Task RegisterCodeFixesAsync(CodeFixContext context)
         {
             var root = await Util.Root(context.Document, context.CancellationToken).ConfigureAwait(false);
-            var method = root?.FindToken(context.Span.Start).Parent?.AncestorsAndSelf().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            var token = root?.FindToken(context.Span.Start).Parent;
+            var method = token?.AncestorsAndSelf().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            var mapCall = token?.AncestorsAndSelf().OfType<InvocationExpressionSyntax>().FirstOrDefault();
+            if (mapCall != null && (method == null || mapCall.Span.Contains(context.Span) && method.Identifier.Span != context.Span))
+            {
+                RegisterMinimal(context, mapCall, "Add .RequireAuthorization()", "RequireAuthorization");
+                RegisterMinimal(context, mapCall, "Add .AllowAnonymous() (explicitly public)", "AllowAnonymous");
+                return;
+            }
             if (method == null) return;
             Register(context, method, "Add [Authorize]", "Authorize");
             Register(context, method, "Add [AllowAnonymous] (explicitly public)", "AllowAnonymous");
         }
+
+        private static void RegisterMinimal(CodeFixContext ctx, InvocationExpressionSyntax call, string title, string name) =>
+            ctx.RegisterCodeFix(CodeAction.Create(title, async ct =>
+            {
+                var root = (await Util.Root(ctx.Document, ct).ConfigureAwait(false))!;
+                var chained = SyntaxFactory.InvocationExpression(
+                    SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, call.WithoutTrivia(), SyntaxFactory.IdentifierName(name)))
+                    .WithTriviaFrom(call);
+                return ctx.Document.WithSyntaxRoot(root.ReplaceNode(call, chained));
+            }, title), ctx.Diagnostics);
 
         private static void Register(CodeFixContext ctx, MethodDeclarationSyntax method, string title, string attr) =>
             ctx.RegisterCodeFix(CodeAction.Create(title, async ct =>

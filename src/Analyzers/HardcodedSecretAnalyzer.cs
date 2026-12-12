@@ -24,7 +24,10 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterOperationAction(Analyze, OperationKind.Literal);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (!TestProjects.IsTestAssembly(start.Compilation)) start.RegisterOperationAction(Analyze, OperationKind.Literal);
+            });
         }
 
         private static void Analyze(OperationAnalysisContext context)
@@ -41,8 +44,16 @@ namespace Vektor.Analyzers
         }
 
         private static bool LooksLikeSecretValue(string s) =>
-            s.Length >= 6 && !s.Contains(" ") && !s.Contains(":") && !s.Contains("/") && !s.Contains("__") && !s.StartsWith("<") && !s.StartsWith("{") &&
+            s.Length >= 6 && HasDigitOrSymbol(s) && !s.Contains(" ") && !s.Contains(":") && !s.Contains("/") && !s.Contains("__") && !s.StartsWith("<") && !s.StartsWith("{") &&
             !s.Equals("changeme", StringComparison.OrdinalIgnoreCase);
+
+        // Route names, message-template names and the like are all letters/dots; real secrets nearly always aren't.
+        private static bool HasDigitOrSymbol(string s)
+        {
+            foreach (var ch in s)
+                if (char.IsDigit(ch) || "!@#$%^&*()+=~".IndexOf(ch) >= 0) return true;
+            return false;
+        }
 
         private static bool IsSecretName(string n)
         {

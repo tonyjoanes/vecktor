@@ -15,7 +15,10 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterSymbolAction(Analyze, SymbolKind.Method);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (!TestProjects.IsTestAssembly(start.Compilation)) start.RegisterSymbolAction(Analyze, SymbolKind.Method);
+            });
         }
 
         private static void Analyze(SymbolAnalysisContext context)
@@ -51,8 +54,7 @@ namespace Vektor.Analyzers
         private static bool HasAttribute(ISymbol? symbol, bool inherit)
         {
             if (symbol == null) return false;
-            bool Match(ISymbol s) => s.GetAttributes().Any(a =>
-                a.AttributeClass?.Name == "AuthorizeAttribute" || a.AttributeClass?.Name == "AllowAnonymousAttribute");
+            bool Match(ISymbol s) => AuthAttributes.Has(s);
             if (Match(symbol)) return true;
             if (symbol is INamedTypeSymbol nt && inherit)
                 for (var b = nt.BaseType; b != null; b = b.BaseType)

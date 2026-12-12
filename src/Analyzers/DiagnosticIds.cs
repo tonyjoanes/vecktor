@@ -10,7 +10,7 @@ namespace Vektor.Analyzers
         public static readonly DiagnosticDescriptor MissingAuthorization = new DiagnosticDescriptor(
             "SEC001", "Endpoint has no explicit authorization policy",
             "Action '{0}' has no [Authorize] or [AllowAnonymous]; add one explicitly",
-            Category, DiagnosticSeverity.Warning, true,
+            Category, DiagnosticSeverity.Info, true,
             "Controller actions should declare authorization intent explicitly.", Help("SEC001"));
 
         public static readonly DiagnosticDescriptor InsecureTypeNameHandling = new DiagnosticDescriptor(

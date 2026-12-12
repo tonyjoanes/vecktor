@@ -30,7 +30,8 @@ namespace Vektor.Analyzers.Tests
             return usings.ToString() + rest;
         }
 
-        private static DiagnosticResult D(string id) => new DiagnosticResult(id, Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
+        private static DiagnosticResult D(string id) => new DiagnosticResult(id,
+            id == "SEC001" ? Microsoft.CodeAnalysis.DiagnosticSeverity.Info : Microsoft.CodeAnalysis.DiagnosticSeverity.Warning);
 
         [Fact]
         public Task Sec001_flags_unannotated_action() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
@@ -44,6 +45,59 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 [Authorize] public class A : ControllerBase { [HttpGet] public int Get() => 1; }
 public class B : ControllerBase { [HttpGet][AllowAnonymous] public int Get() => 1; public int Helper() => 2; }");
+
+        private const string Minimal = @"
+namespace Microsoft.AspNetCore.Builder {
+  public interface IEndpointRouteBuilder {}
+  public interface IEndpointConventionBuilder {}
+  public class RouteHandlerBuilder : IEndpointConventionBuilder {}
+  public class RouteGroupBuilder : IEndpointRouteBuilder, IEndpointConventionBuilder {}
+  public static class EndpointRouteBuilderExtensions {
+    public static RouteHandlerBuilder MapGet(this IEndpointRouteBuilder b, string p, System.Delegate h) => new RouteHandlerBuilder();
+    public static RouteGroupBuilder MapGroup(this IEndpointRouteBuilder b, string p) => new RouteGroupBuilder();
+  }
+  public static class AuthExt {
+    public static T RequireAuthorization<T>(this T b) where T : IEndpointConventionBuilder => b;
+    public static T AllowAnonymous<T>(this T b) where T : IEndpointConventionBuilder => b;
+  }
+}
+namespace Microsoft.AspNetCore.Authorization { public class AuthorizeAttribute : System.Attribute {} }
+";
+
+        [Fact]
+        public Task Sec001_minimal_api_flags_unsecured_endpoint() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+class P { void M(IEndpointRouteBuilder app) { app.{|#0:MapGet|}(""/x"", () => ""hi""); } }",
+            D("SEC001").WithLocation(0).WithArguments("MapGet"));
+
+        [Fact]
+        public Task Sec001_minimal_api_accepts_secured_endpoints() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Authorization;
+class P {
+  void M(IEndpointRouteBuilder app) {
+    app.MapGet(""/a"", () => ""hi"").RequireAuthorization();
+    app.MapGet(""/b"", () => ""hi"").AllowAnonymous();
+    app.MapGet(""/c"", [Authorize] () => ""hi"");
+    var group = app.MapGroup(""/g"").RequireAuthorization();
+    group.MapGet(""/d"", () => ""hi"");
+    app.MapGroup(""/h"").AllowAnonymous().MapGet(""/e"", () => ""hi"");
+  }
+}");
+
+        [Fact]
+        public Task Sec001_accepts_custom_authorization_attributes() => Run<MissingAuthorizationAnalyzer>(Stubs.AspNet + @"
+using Microsoft.AspNetCore.Mvc;
+public class AuthorizeAdminAttribute : System.Attribute {}
+public class CheckPermissionAttribute : System.Attribute {}
+[AuthorizeAdmin] public class A : ControllerBase { [HttpGet] public int Get() => 1; }
+public class B : ControllerBase { [HttpGet][CheckPermission] public int Get() => 1; }");
+
+        [Fact]
+        public Task Sec001_minimal_api_leaves_returned_groups_to_the_caller() => Run<MinimalApiAuthorizationAnalyzer>(Minimal + @"
+using Microsoft.AspNetCore.Builder;
+static class Orders { public static RouteGroupBuilder MapOrders(this IEndpointRouteBuilder app) {
+  var api = app.MapGroup(""/o""); api.MapGet(""/"", () => ""x""); return api; } }");
 
         [Fact]
         public Task Sec002_flags_typenamehandling_all() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
@@ -74,6 +128,16 @@ using System.Data.SqlClient;
 class C { const string Q = ""select 1""; void M() { var c = new SqlCommand(Q + "" where 1=1""); } }");
 
         [Fact]
+        public Task Sec003_trusts_injected_config_members_but_not_parameters() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using System.Data.SqlClient;
+class Cfg { public string Table { get; set; } = """"; }
+class C {
+  readonly Cfg _cfg = new Cfg();
+  void Ok() { var c = new SqlCommand($""truncate table {_cfg.Table}""); }
+  void Bad(string t) { var c = new SqlCommand({|#0:$""truncate table {t}""|}); }
+}", D("SEC003").WithLocation(0).WithArguments("SqlCommand"));
+
+        [Fact]
         public Task Sec004_flags_random_for_token() => Run<WeakRandomAnalyzer>(@"
 class C { string GenerateToken() { var r = {|#0:new System.Random()|}; return r.Next().ToString(); } }",
             D("SEC004").WithLocation(0));
@@ -91,6 +155,10 @@ class C { string password = {|#0:""hunter2-secret""|}; }",
         public Task Sec005_flags_connection_string() => Run<HardcodedSecretAnalyzer>(@"
 class C { string Cs() => {|#0:""Server=db;User Id=sa;Password=abc123;""|}; }",
             D("SEC005").WithLocation(0).WithArguments("string literal"));
+
+        [Fact]
+        public Task Sec005_ignores_route_and_template_names() => Run<HardcodedSecretAnalyzer>(@"
+class C { const string PASSWORD_RECOVERY = ""PasswordRecovery""; const string PasswordTemplate = ""Customer.PasswordRecovery""; }");
 
         [Fact]
         public Task Sec005_ignores_config_key_names() => Run<HardcodedSecretAnalyzer>(@"
