@@ -1,0 +1,40 @@
+# Vektor security scan for Azure DevOps.
+# Copy to azure-pipelines.yml (or include as a template).
+# The SARIF file is published as a "CodeAnalysisLogs" artifact, which the
+# "SARIF SAST Scans Tab" marketplace extension shows on the build's Scans tab.
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: ['*']
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UseDotNet@2
+    displayName: Use .NET 10
+    inputs:
+      packageType: sdk
+      version: 10.0.x
+
+  - script: dotnet tool install -g VektorCS.Cli
+    displayName: Install Vektor
+
+  # Optional scanners (Vektor skips any that are not on PATH):
+  # - script: pip install semgrep
+  #   displayName: Install Semgrep
+
+  - script: |
+      export PATH="$PATH:$HOME/.dotnet/tools"
+      vektor scan -o $(Build.ArtifactStagingDirectory)/vektor.sarif --fail-on error
+    displayName: Vektor scan
+
+  - task: PublishBuildArtifacts@1
+    displayName: Publish SARIF
+    condition: succeededOrFailed()
+    inputs:
+      PathtoPublish: $(Build.ArtifactStagingDirectory)/vektor.sarif
+      ArtifactName: CodeAnalysisLogs
