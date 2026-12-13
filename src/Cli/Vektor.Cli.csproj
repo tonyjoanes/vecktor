@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Vektor.Cli</RootNamespace>
+    <AssemblyName>vektor</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>vektor</ToolCommandName>
+    <PackageId>VektorCS.Cli</PackageId>
+    <Version>0.1.0-preview</Version>
+    <Description>Runs Roslyn security analyzers, OSV-Scanner, Semgrep and Gitleaks and merges everything into one SARIF file.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The analyzer ships next to the tool so a scan can inject it into builds that don't reference the package. -->
+    <None Include="$(MSBuildThisFileDirectory)..\Analyzers\bin\$(Configuration)\netstandard2.0\Vektor.Analyzers.dll"
+          Link="analyzers\Vektor.Analyzers.dll"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vektor.Cli.Tests" />
+  </ItemGroup>
+</Project>
