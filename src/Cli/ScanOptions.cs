@@ -19,6 +19,7 @@ internal sealed class ScanOptions
     public string? SemgrepPath { get; set; }
     public string? GitleaksPath { get; set; }
     public string SemgrepConfig { get; set; } = "p/default";
+    public bool Reachability { get; set; } = true;
     public bool NoColor { get; set; }
     public bool Verbose { get; set; }
 }
@@ -51,6 +52,7 @@ internal static class ScanOptionsParser
                 case "--semgrep-path": o.SemgrepPath = Value(); break;
                 case "--gitleaks-path": o.GitleaksPath = Value(); break;
                 case "--semgrep-config": o.SemgrepConfig = Value(); break;
+                case "--no-reachability": o.Reachability = false; break;
                 case "--no-color": o.NoColor = true; break;
                 case "-v": case "--verbose": o.Verbose = true; break;
                 default:

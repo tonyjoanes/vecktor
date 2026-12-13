@@ -20,7 +20,8 @@ internal sealed class SarifNormalizer
     }
 
     /// <param name="keep">Optional result filter, applied after normalization.</param>
-    public JsonObject Normalize(JsonObject run, string source, Func<Finding, bool>? keep = null)
+    /// <param name="dropBuildOutput">Drop results under obj/, bin/ and node_modules/. Off for dependency scanners, whose manifests (deps.json) legitimately live in bin/.</param>
+    public JsonObject Normalize(JsonObject run, string source, Func<Finding, bool>? keep = null, bool dropBuildOutput = true)
     {
         var copy = (JsonObject)run.DeepClone();
         var rules = copy["tool"]?["driver"]?["rules"] as JsonArray;
@@ -37,7 +38,7 @@ internal sealed class SarifNormalizer
                 result["level"] ??= DefaultLevel(result, rules);
                 NormalizeLocations(result);
 
-                if (IsIgnored(result)) continue;
+                if (dropBuildOutput && IsIgnored(result)) continue;
                 if (keep is not null && !keep(ToFinding(result, source))) continue;
                 kept.Add(result);
             }

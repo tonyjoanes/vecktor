@@ -70,18 +70,42 @@ public class ScannerTests : IDisposable
     [Theory]
     [InlineData("osv-scanner version: 2.1.0", "scan", "source")]
     [InlineData("osv-scanner version: 1.9.0", "--format", "sarif")]
-    public async Task Osv_uses_the_command_line_that_matches_its_version_and_reads_stdout(string version, string first, string second)
+    public async Task Osv_without_reachability_uses_the_sarif_command_line_that_matches_its_version(string version, string first, string second)
     {
         var runner = new FakeRunner(spec => spec.Args.Contains("--version")
             ? new ProcessResult(0, version, "")
             : new ProcessResult(1, Sarifs.Log(Sarifs.Run("osv-scanner", ("GHSA-xxxx", "App/App.csproj", 1, "error"))), "")); // exit 1 = vulnerabilities found
 
-        var result = await new OsvScanner().RunAsync(Context(runner, new FakeLocator("osv-scanner")), default);
+        var result = await new OsvScanner().RunAsync(Context(runner, new FakeLocator("osv-scanner"), new ScanOptions { Reachability = false }), default);
 
         Assert.Equal(ScanStatus.Ok, result.Status);
         Assert.Single(result.Runs);
+        Assert.Null(result.Payload);
         var scan = runner.Calls.Last();
         Assert.Equal(new[] { first, second }, scan.Args.Take(2));
+    }
+
+    private const string OsvJson = """
+        { "results": [ { "source": { "path": "/repo/App/packages.lock.json" }, "packages": [ {
+            "package": { "name": "Newtonsoft.Json", "version": "12.0.1", "ecosystem": "NuGet" },
+            "vulnerabilities": [ { "id": "GHSA-5crp-9r3c-p9vr", "aliases": ["CVE-2024-21907"], "summary": "DoS" } ],
+            "groups": [ { "ids": ["GHSA-5crp-9r3c-p9vr"], "max_severity": "7.5" } ] } ] } ] }
+        """;
+
+    [Theory]
+    [InlineData("osv-scanner version: 2.1.0", new[] { "scan", "source", "--format", "json" })]
+    [InlineData("osv-scanner version: 1.9.0", new[] { "--format", "json" })]
+    public async Task Osv_with_reachability_asks_for_json_and_keeps_the_packages_for_the_next_stage(string version, string[] expectedStart)
+    {
+        var runner = new FakeRunner(spec => spec.Args.Contains("--version") ? new ProcessResult(0, version, "") : new ProcessResult(1, OsvJson, ""));
+
+        var result = await new OsvScanner().RunAsync(Context(runner, new FakeLocator("osv-scanner")), default);
+
+        Assert.Equal(expectedStart, runner.Calls.Last().Args.Take(expectedStart.Length));
+        Assert.Equal(ScanStatus.Ok, result.Status);
+        var packages = Assert.IsAssignableFrom<IReadOnlyList<Vektor.Reachability.VulnerablePackage>>(result.Payload);
+        Assert.Equal("Newtonsoft.Json", Assert.Single(packages).Name);
+        Assert.Single(result.Runs); // a baseline SARIF run exists even if the reachability stage never happens
     }
 
     [Fact]

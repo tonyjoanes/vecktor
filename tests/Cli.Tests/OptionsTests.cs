@@ -30,6 +30,13 @@ public class OptionsTests
     }
 
     [Fact]
+    public void Reachability_is_on_unless_switched_off()
+    {
+        Assert.True(ScanOptionsParser.Parse(Array.Empty<string>()).Reachability);
+        Assert.False(ScanOptionsParser.Parse(new[] { "--no-reachability" }).Reachability);
+    }
+
+    [Fact]
     public void Only_limits_the_scanners()
     {
         Assert.Equal(new[] { "build" }, ScanOptionsParser.Parse(new[] { "--only", "build" }).Enabled);

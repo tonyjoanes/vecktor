@@ -42,13 +42,17 @@ internal abstract class ExternalScanner : IScanner
             else return ScannerResult.Ok(Key, Name, "no findings report was written");
 
             if (string.IsNullOrWhiteSpace(json)) return ScannerResult.Ok(Key, Name, "no output");
-            return new ScannerResult(Key, Name, ScanStatus.Ok, SarifIo.Runs(SarifIo.Parse(json)).ToList());
+            return ParseOutput(json, ctx);
         }
         catch (Exception e) when (e is TimeoutException or InvalidDataException or System.Text.Json.JsonException or IOException)
         {
             return ScannerResult.Failed(Key, Name, e.Message);
         }
     }
+
+    /// <summary>Turns the tool's output into a result. Tools that don't emit SARIF override this.</summary>
+    protected virtual ScannerResult ParseOutput(string output, ScanContext ctx) =>
+        new(Key, Name, ScanStatus.Ok, SarifIo.Runs(SarifIo.Parse(output)).ToList());
 
     private static string Tail(string text)
     {

@@ -32,6 +32,9 @@ internal sealed class ProcessRunner : IProcessRunner
         foreach (var a in spec.Args) info.ArgumentList.Add(a); // no shell: arguments are never re-parsed
         info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         info.Environment["DOTNET_NOLOGO"] = "1";
+        // Reusable MSBuild nodes would inherit our redirected pipes and outlive the build, and we would wait on them.
+        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        info.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
 
         using var process = new Process { StartInfo = info };
         var stdout = new StringBuilder();
@@ -55,7 +58,7 @@ internal sealed class ProcessRunner : IProcessRunner
             if (ct.IsCancellationRequested) throw;
             throw new TimeoutException($"{Path.GetFileName(spec.FileName)} did not finish within {spec.Timeout}.");
         }
-        process.WaitForExit(); // flush the async readers
+        process.WaitForExit(TimeSpan.FromSeconds(5)); // let the async readers flush, but never wait on a stray child holding the pipe
         return new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());
     }
 }

@@ -15,6 +15,9 @@ internal sealed record ScanContext(
 
 internal sealed record ScannerResult(string Key, string Name, ScanStatus Status, IReadOnlyList<JsonObject> Runs, string? Message = null)
 {
+    /// <summary>Structured data a later stage needs (OSV-Scanner's packages, for reachability).</summary>
+    public object? Payload { get; init; }
+
     public static ScannerResult Ok(string key, string name, string note) => new(key, name, ScanStatus.Ok, Array.Empty<JsonObject>(), note);
     public static ScannerResult Skipped(string key, string name, string why) => new(key, name, ScanStatus.Skipped, Array.Empty<JsonObject>(), why);
     public static ScannerResult Failed(string key, string name, string why) => new(key, name, ScanStatus.Failed, Array.Empty<JsonObject>(), why);

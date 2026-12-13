@@ -40,4 +40,25 @@ vektor scan --only build       # just the Roslyn rules
 - **Merge**: paths become repo-relative, runs from the same tool collapse into one, duplicates are dropped, and unused rules are pruned.
 - **Exit codes**: `0` ok, `1` findings at or above `--fail-on` (default `error`), `2` a scanner failed, `64` usage error.
 
-Not yet done: auto-downloading the external tools, and the CVE reachability correlation (Phase 3).
+Not yet done: auto-downloading the external tools.
+
+### CVE reachability
+
+OSV-Scanner reports every vulnerable package in your lock files, whether or not your code touches it. With
+reachability on (the default) `vektor` loads the solution with Roslyn (`MSBuildWorkspace`), maps each vulnerable NuGet
+package to its assemblies, and checks whether application code in a **non-test** project references any symbol from them:
+
+| Verdict | Meaning | SARIF level |
+|---|---|---|
+| **Reachable** | application code uses the package (evidence: file, line, symbol) | by severity: critical/high `error`, medium `warning`, low `note` |
+| Indirect | in a project's dependency closure, but never referenced; "declared but unused" or "transitive only" | `note` |
+| Test-only | only test projects use it | `note` |
+| Not used | not in any project of the solution | `note` |
+| Not analyzed | not a NuGet package (npm, PyPI, ...); no code correlation is attempted | by severity |
+
+Every result carries `properties.reachability`, and reachable ones list their usage sites as `relatedLocations`.
+`--no-reachability` reports every CVE as found.
+
+**What this is not:** it is package-level, not function-level. NuGet advisories don't say which functions are vulnerable, so
+"reachable" means "your code uses this package", not "your code calls the vulnerable method". If the analysis can't
+run (no solution found, load failure) every CVE is reported as found, never silently downgraded.

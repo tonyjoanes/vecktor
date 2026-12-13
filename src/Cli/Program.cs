@@ -24,6 +24,7 @@ namespace Vektor.Cli
                   --all-build-diagnostics  keep every compiler/analyzer diagnostic
                   --osv-path, --semgrep-path, --gitleaks-path <file>   tool locations
                   --semgrep-config <cfg> Semgrep ruleset (default: p/default)
+                  --no-reachability      report every CVE OSV-Scanner finds, without checking whether code uses the package
                   --no-color             plain output
               -v, --verbose
 
@@ -31,7 +32,8 @@ namespace Vektor.Cli
             """;
 
         public static async Task<int> RunAsync(string[] args, TextWriter stdout, TextWriter stderr, IProcessRunner runner,
-            IToolLocator locator, string analyzerDirectory, bool color, IReadOnlyList<IScanner>? scanners = null, CancellationToken ct = default)
+            IToolLocator locator, string analyzerDirectory, bool color, IReadOnlyList<IScanner>? scanners = null, CancellationToken ct = default,
+            IReachabilityAnalyzer? reachability = null)
         {
             if (args.Length == 0 || args[0] is "-h" or "--help" or "help") { stdout.WriteLine(Usage); return args.Length == 0 ? ExitCodes.Usage : 0; }
             if (args[0] is "--version")
@@ -46,7 +48,7 @@ namespace Vektor.Cli
             catch (UsageException e) { stderr.WriteLine($"vektor: {e.Message}"); return ExitCodes.Usage; }
 
             scanners ??= new IScanner[] { new BuildScanner(), new OsvScanner(), new SemgrepScanner(), new GitleaksScanner() };
-            try { return await new ScanCommand(runner, locator, scanners, stdout, stderr, analyzerDirectory, color).RunAsync(options, ct); }
+            try { return await new ScanCommand(runner, locator, scanners, stdout, stderr, analyzerDirectory, color, reachability).RunAsync(options, ct); }
             catch (OperationCanceledException) { stderr.WriteLine("vektor: cancelled."); return 130; }
         }
     }

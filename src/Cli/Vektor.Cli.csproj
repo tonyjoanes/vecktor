@@ -19,6 +19,9 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Reachability\Vektor.Reachability.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Vektor.Cli.Tests" />
   </ItemGroup>
 </Project>
