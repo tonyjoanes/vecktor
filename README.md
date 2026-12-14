@@ -62,3 +62,16 @@ Every result carries `properties.reachability`, and reachable ones list their us
 **What this is not:** it is package-level, not function-level. NuGet advisories don't say which functions are vulnerable, so
 "reachable" means "your code uses this package", not "your code calls the vulnerable method". If the analysis can't
 run (no solution found, load failure) every CVE is reported as found, never silently downgraded.
+
+## CI templates
+
+Drop-in pipelines live in [`build/ci-templates/`](build/ci-templates):
+
+| File | Platform | Where findings show up |
+|---|---|---|
+| `github-actions.yml` | GitHub Actions | Security > Code scanning (via `upload-sarif`) |
+| `azure-pipelines.yml` | Azure DevOps | `CodeAnalysisLogs` artifact / SARIF SAST Scans Tab extension |
+
+Both install the tool, run `vektor scan -o vektor.sarif --fail-on error`, and publish the SARIF even when the scan fails the
+build. They assume `VektorCS.Cli` is on NuGet.org (not yet published); the YAML syntax has been parsed but the pipelines have
+not been run on the real platforms.

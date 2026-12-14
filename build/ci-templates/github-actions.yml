@@ -1,0 +1,41 @@
+# Vektor security scan for GitHub Actions.
+# Copy to .github/workflows/vektor.yml. Findings appear under Security > Code scanning.
+name: Vektor security scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write   # needed to upload SARIF to code scanning
+
+jobs:
+  vektor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Vektor
+        run: dotnet tool install -g VektorCS.Cli
+
+      # Optional scanners. Vektor runs whichever of these are on PATH and reports the rest as skipped.
+      # Uncomment and pin versions you have reviewed:
+      # - run: pip install semgrep
+      # - run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+
+      - name: Scan
+        # --fail-on: error | warning | note | none. Exit codes: 0 ok, 1 findings at/above threshold, 2 scanner failure.
+        run: vektor scan -o vektor.sarif --fail-on error
+
+      - name: Upload SARIF
+        if: always() && hashFiles('vektor.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: vektor.sarif
+          category: vektor
