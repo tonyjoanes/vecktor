@@ -9,12 +9,23 @@ namespace Vektor.Analyzers.Tests
     {
         private static Task Run<TAnalyzer>(string source, params DiagnosticResult[] expected)
             where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
+            => RunCore<TAnalyzer>(source, false, expected);
+
+        // References xunit.core, which is what makes the compilation look like a test assembly.
+        private static Task RunAsTestAssembly<TAnalyzer>(string source, params DiagnosticResult[] expected)
+            where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
+            => RunCore<TAnalyzer>(source, true, expected);
+
+        private static Task RunCore<TAnalyzer>(string source, bool asTestAssembly, DiagnosticResult[] expected)
+            where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
         {
             var test = new CSharpAnalyzerTest<TAnalyzer, Microsoft.CodeAnalysis.Testing.Verifiers.XUnitVerifier>
             {
                 TestCode = HoistUsings(source),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
             };
+            if (asTestAssembly)
+                test.TestState.AdditionalReferences.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(FactAttribute).Assembly.Location));
             test.ExpectedDiagnostics.AddRange(expected);
             return test.RunAsync();
         }
@@ -163,5 +174,34 @@ class C { const string PASSWORD_RECOVERY = ""PasswordRecovery""; const string Pa
         [Fact]
         public Task Sec005_ignores_config_key_names() => Run<HardcodedSecretAnalyzer>(@"
 class C { string tokenKey = ""Auth:Token""; string empty = """"; }");
+
+        [Fact]
+        public Task Sec005_ignores_placeholder_and_redacted_passwords() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    string Hint = ""Server=localhost;Database=Orchard;Uid=username;Pwd=password"";
+    string Hint2 = ""Server=db;User Id=username;Password=pass"";
+    string Log(string u) => $""User {{ Username = {u}, Password = [redacted] }}"";
+    string Masked = ""Server=db;Password=****;"";
+}");
+
+        [Fact]
+        public Task Sec005_reports_localhost_credentials_as_info() => Run<HardcodedSecretAnalyzer>(@"
+class C { const string ConnectionString = {|#0:""Server=localhost;Port=54320;Database=test;Username=postgres;Password=postgres""|}; }",
+            new DiagnosticResult("SEC005", Microsoft.CodeAnalysis.DiagnosticSeverity.Info).WithLocation(0).WithArguments("ConnectionString"));
+
+        [Fact]
+        public Task Sec005_still_warns_for_remote_hosts() => Run<HardcodedSecretAnalyzer>(@"
+class C { string Cs() => {|#0:""Server=db.prod.example.com;User Id=sa;Password=Xk9!mq2;""|}; }",
+            D("SEC005").WithLocation(0).WithArguments("string literal"));
+
+        [Fact]
+        public Task Sec003_flags_same_code_outside_test_assemblies() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = {|#0:""EXPLAIN "" + q|}; } }",
+            D("SEC003").WithLocation(0).WithArguments("CommandText"));
+
+        [Fact]
+        public Task Sec003_is_skipped_in_test_assemblies() => RunAsTestAssembly<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = ""EXPLAIN "" + q; } }");
     }
 }

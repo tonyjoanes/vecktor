@@ -15,9 +15,13 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
-            context.RegisterOperationAction(AnalyzeCreation, OperationKind.ObjectCreation);
-            context.RegisterOperationAction(AnalyzeAssignment, OperationKind.SimpleAssignment);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (TestProjects.IsTestAssembly(start.Compilation)) return;
+                start.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
+                start.RegisterOperationAction(AnalyzeCreation, OperationKind.ObjectCreation);
+                start.RegisterOperationAction(AnalyzeAssignment, OperationKind.SimpleAssignment);
+            });
         }
 
         private static void AnalyzeInvocation(OperationAnalysisContext context)
