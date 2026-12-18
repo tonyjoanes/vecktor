@@ -33,6 +33,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Reachability.Tests", "Reach
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vektor.Reachability.Tests", "tests\Reachability.Tests\Vektor.Reachability.Tests.csproj", "{BB76BFF6-3EF2-4A64-ADB4-F8B00E70F72A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vektor.Recall.Tests", "tests\Recall.Tests\Vektor.Recall.Tests.csproj", "{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -127,6 +129,18 @@ Global
 		{BB76BFF6-3EF2-4A64-ADB4-F8B00E70F72A}.Release|x64.Build.0 = Release|Any CPU
 		{BB76BFF6-3EF2-4A64-ADB4-F8B00E70F72A}.Release|x86.ActiveCfg = Release|Any CPU
 		{BB76BFF6-3EF2-4A64-ADB4-F8B00E70F72A}.Release|x86.Build.0 = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|x64.Build.0 = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Debug|x86.Build.0 = Debug|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|x64.ActiveCfg = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|x64.Build.0 = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|x86.ActiveCfg = Release|Any CPU
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -145,5 +159,6 @@ Global
 		{52152F68-873A-4DBF-A388-4CB4737C8199} = {C8871597-7A9C-F1D1-CEDD-9FAE57353327}
 		{1B279F18-FF22-AA2D-E24D-71CCB9FC6673} = {60AF33EE-AAD3-40CA-ACE1-A885AAE6EDEA}
 		{BB76BFF6-3EF2-4A64-ADB4-F8B00E70F72A} = {1B279F18-FF22-AA2D-E24D-71CCB9FC6673}
+		{8A2F6C6B-8CC3-45E8-BE42-E3A21491D9C1} = {60AF33EE-AAD3-40CA-ACE1-A885AAE6EDEA}
 	EndGlobalSection
 EndGlobal
