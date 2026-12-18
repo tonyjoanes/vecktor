@@ -203,5 +203,51 @@ class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = {|#0:""EX
         [Fact]
         public Task Sec003_is_skipped_in_test_assemblies() => RunAsTestAssembly<SqlInjectionAnalyzer>(Stubs.Sql + @"
 class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = ""EXPLAIN "" + q; } }");
+
+        [Fact]
+        public Task Sec005_ignores_feature_flag_and_type_name_values() => Run<HardcodedSecretAnalyzer>(@"
+class Flags
+{
+    public const string PM31088_MasterPasswordServiceEmitSalt = ""pm-31088-master-password-service-emit-salt"";
+    public const string PrivateKeyRegeneration = ""pm-12241-private-key-regeneration"";
+    public const string SecretsVersioning = ""sm-1587-secrets-versioning"";
+    public const string TokenIdentifier = ""SsoEmail2faSessionToken"";
+}");
+
+        [Fact]
+        public Task Sec005_still_flags_secrets_that_are_not_whole_words() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    string token = {|#0:""Xk9mQ2pLzRtY""|};
+    string apiKey = {|#1:""hunter2-secret""|};
+}",
+            D("SEC005").WithLocation(0).WithArguments("token"),
+            D("SEC005").WithLocation(1).WithArguments("apiKey"));
+
+        [Fact]
+        public Task Sec003_trusts_quoted_identifiers() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class Builder { public string QuoteIdentifier(string s) => s; }
+class T
+{
+    void M(System.Data.IDbCommand c, string name)
+    {
+        var quoted = new Builder().QuoteIdentifier(name);
+        c.CommandText = ""CREATE DATABASE "" + quoted + "";"";
+        c.CommandText = ""CREATE DATABASE "" + new Builder().QuoteIdentifier(name);
+    }
+}");
+
+        [Fact]
+        public Task Sec003_still_flags_unquoted_locals() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class Builder { public string QuoteIdentifier(string s) => s; }
+class T
+{
+    void M(System.Data.IDbCommand c, string name)
+    {
+        var raw = name.Trim();
+        c.CommandText = {|#0:""CREATE DATABASE "" + raw|};
+    }
+}",
+            D("SEC003").WithLocation(0).WithArguments("CommandText"));
     }
 }

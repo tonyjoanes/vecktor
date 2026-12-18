@@ -20,6 +20,10 @@ namespace Vektor.Analyzers
         private static readonly Regex LocalHost = new Regex(
             @"(?:server|host|data source|address)\s*=\s*(?:tcp:)?(?:localhost|127\.0\.0\.1|\(local\)|\.)\s*(?:[,:;\\]|$)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        // Feature-flag names ("pm-31088-master-password-service") and type names ("SsoEmail2faSessionToken") often sit in
+        // constants whose names contain Password/Token/Key. Real secrets are not made of whole words.
+        private static readonly Regex KebabWords = new Regex(@"^(?:[a-z]+|\d+)(?:-(?:[a-z]+|\d+)){2,}$", RegexOptions.Compiled);
+        private static readonly Regex PascalWords = new Regex(@"^(?:[A-Z][a-z]{2,}\d*[a-z]*){3,}$", RegexOptions.Compiled);
         private static readonly string[] Placeholders =
             { "pass", "password", "pwd", "secret", "changeme", "yourpassword", "your_password", "<password>", "xxx", "xxxx" };
         private static readonly Regex Bearer = new Regex(@"^Bearer\s+[A-Za-z0-9\-_\.=]{16,}$", RegexOptions.Compiled);
@@ -71,7 +75,8 @@ namespace Vektor.Analyzers
 
         private static bool LooksLikeSecretValue(string s) =>
             s.Length >= 6 && HasDigitOrSymbol(s) && !s.Contains(" ") && !s.Contains(":") && !s.Contains("/") && !s.Contains("__") && !s.StartsWith("<") && !s.StartsWith("{") &&
-            !s.Equals("changeme", StringComparison.OrdinalIgnoreCase);
+            !s.Equals("changeme", StringComparison.OrdinalIgnoreCase) &&
+            !KebabWords.IsMatch(s) && !PascalWords.IsMatch(s);
 
         // Route names, message-template names and the like are all letters/dots; real secrets nearly always aren't.
         private static bool HasDigitOrSymbol(string s)
