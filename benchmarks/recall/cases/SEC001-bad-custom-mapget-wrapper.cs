@@ -1,7 +1,6 @@
 // rule: SEC001
 // kind: vulnerable
 // note: CleanArchitecture-style wrapper MapGet(group, handler) in the app namespace; the inner framework call is hidden because the wrapper returns an endpoint builder
-// known-gap: yes
 using Microsoft.AspNetCore.Builder;
 namespace MyApp.Infrastructure
 {

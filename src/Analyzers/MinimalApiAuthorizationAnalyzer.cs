@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Linq;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -33,9 +34,10 @@ namespace Vektor.Analyzers
         {
             var inv = (IInvocationOperation)context.Operation;
             var method = inv.TargetMethod;
-            if (!MapMethods.Contains(method.Name) ||
-                method.ContainingType?.Name != "EndpointRouteBuilderExtensions" ||
-                method.ContainingNamespace?.ToDisplayString() != "Microsoft.AspNetCore.Builder") return;
+            if (!MapMethods.Contains(method.Name)) return;
+            if (!IsFrameworkMap(method) && !IsWrapperMethod(method)) return;
+            // Inside an app-defined wrapper the framework call is the same endpoint; it is reported at the wrapper call.
+            if (IsFrameworkMap(method) && IsWrapperMethod(context.ContainingSymbol as IMethodSymbol)) return;
 
             if (ReturnsEndpointBuilder(context.ContainingSymbol) || ChainedAfter(inv) || HandlerHasAttribute(inv) || ReceiverIsSecured(inv, context.Compilation, 0)) return;
 
@@ -50,6 +52,62 @@ namespace Vektor.Analyzers
         /// Helpers such as MapOrdersApi(this IEndpointRouteBuilder app) that return the builder or group leave
         /// authorization to the caller (app.MapOrdersApi().RequireAuthorization()), which we cannot see from here.
         /// </summary>
+        private static bool IsFrameworkMap(IMethodSymbol method) =>
+            method.ContainingType?.Name == "EndpointRouteBuilderExtensions" &&
+            method.ContainingNamespace?.ToDisplayString() == "Microsoft.AspNetCore.Builder";
+
+        private static readonly ImmutableHashSet<string> WrapperMapMethods = MapMethods.Remove("Map");
+
+        /// <summary>An app-defined Map* extension method on IEndpointRouteBuilder, e.g. CleanArchitecture's
+        /// MapGet(this IEndpointRouteBuilder builder, Delegate handler, string pattern = "").</summary>
+        private static bool IsWrapperMethod(IMethodSymbol? method)
+        {
+            if (method == null || !method.IsStatic || !WrapperMapMethods.Contains(method.Name)) return false;
+            var definition = method.ReducedFrom ?? method;
+            if (!definition.IsExtensionMethod || definition.Parameters.Length == 0) return false;
+            if (IsFrameworkMap(definition)) return false;
+            return IsEndpointRouteBuilder(definition.Parameters[0].Type);
+        }
+
+        private static bool IsEndpointRouteBuilder(ITypeSymbol type)
+        {
+            static bool Is(ITypeSymbol t) => t.Name == "IEndpointRouteBuilder";
+            return Is(type) || type.AllInterfaces.Any(Is);
+        }
+
+        /// <summary>
+        /// <c>groupBuilder.RequireAuthorization();</c> earlier in the same method, as a separate straight-line statement,
+        /// on the same parameter or local (CleanArchitecture's endpoint groups).
+        /// </summary>
+        private static bool SecuredEarlierInMethod(ISymbol symbol, SyntaxNode use, Compilation compilation)
+        {
+            var body = use.Ancestors().OfType<BlockSyntax>().FirstOrDefault(b =>
+                b.Parent is BaseMethodDeclarationSyntax || b.Parent is LocalFunctionStatementSyntax || b.Parent is AccessorDeclarationSyntax);
+            if (body == null) return false;
+
+            var model = compilation.GetSemanticModel(use.SyntaxTree);
+            foreach (var statement in body.DescendantNodes().OfType<ExpressionStatementSyntax>())
+            {
+                if (statement.SpanStart >= use.SpanStart) continue;
+                // Straight-line only: every ancestor between the statement and the method body is a block, and the
+                // statement's block contains the use (so not inside an if/loop that the use is outside of).
+                if (!statement.Ancestors().TakeWhile(a => a != body).All(a => a is BlockSyntax)) continue;
+                if (!(statement.Parent is BlockSyntax owner) || !owner.Span.Contains(use.Span)) continue;
+
+                ExpressionSyntax? expr = statement.Expression;
+                while (expr is InvocationExpressionSyntax call)
+                {
+                    if (!(call.Expression is MemberAccessExpressionSyntax ma)) break;
+                    if (AuthMethods.Contains(ma.Name.Identifier.ValueText) &&
+                        SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(ma.Expression).Symbol, symbol))
+                        return true;
+                    // fluent: group.RequireAuthorization().WithTags(...) - keep looking down the receiver chain
+                    expr = ma.Expression;
+                }
+            }
+            return false;
+        }
+
         private static bool ReturnsEndpointBuilder(ISymbol? containing)
         {
             if (!(containing is IMethodSymbol m) || !(m.ReturnType is INamedTypeSymbol rt)) return false;
@@ -106,7 +164,11 @@ namespace Vektor.Analyzers
                     // MapGroup(...) / other fluent calls: look at their receiver.
                     return i.Arguments.Length > 0 && IsSecured(i.Arguments[0].Value, compilation, depth + 1);
 
+                case IParameterReferenceOperation parameter:
+                    return SecuredEarlierInMethod(parameter.Parameter, parameter.Syntax, compilation);
+
                 case ILocalReferenceOperation local:
+                    if (SecuredEarlierInMethod(local.Local, local.Syntax, compilation)) return true;
                     foreach (var reference in local.Local.DeclaringSyntaxReferences)
                     {
                         var node = reference.GetSyntax();
