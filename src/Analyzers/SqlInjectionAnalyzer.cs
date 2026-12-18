@@ -15,9 +15,13 @@ namespace Vektor.Analyzers
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
-            context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
-            context.RegisterOperationAction(AnalyzeCreation, OperationKind.ObjectCreation);
-            context.RegisterOperationAction(AnalyzeAssignment, OperationKind.SimpleAssignment);
+            context.RegisterCompilationStartAction(start =>
+            {
+                if (TestProjects.IsTestAssembly(start.Compilation)) return;
+                start.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
+                start.RegisterOperationAction(AnalyzeCreation, OperationKind.ObjectCreation);
+                start.RegisterOperationAction(AnalyzeAssignment, OperationKind.SimpleAssignment);
+            });
         }
 
         private static void AnalyzeInvocation(OperationAnalysisContext context)
@@ -83,8 +87,29 @@ namespace Vektor.Analyzers
                 case IFieldReferenceOperation f: return !IsThisRooted(f.Instance) && !f.Field.IsStatic;
                 case IPropertyReferenceOperation p: return !IsThisRooted(p.Instance) && !p.Property.IsStatic;
                 case IInvocationOperation inv when inv.TargetMethod.Name == "nameof": return false;
+                case IBinaryOperation bin when bin.OperatorKind == BinaryOperatorKind.Add: return IsDynamic(bin);
+                // SqlCommandBuilder.QuoteIdentifier and friends exist to make an identifier safe to splice into SQL.
+                case IInvocationOperation inv when IsIdentifierQuoter(inv.TargetMethod.Name): return false;
+                case ILocalReferenceOperation l when IsAssignedFromQuoter(l.Local): return false;
                 default: return true;
             }
+        }
+
+        private static bool IsIdentifierQuoter(string name) => name == "QuoteIdentifier";
+
+        // A local counts as quoted when its declaration initializes it from a quoting call, e.g.
+        // var q = new SqlCommandBuilder().QuoteIdentifier(name);
+        private static bool IsAssignedFromQuoter(ILocalSymbol local)
+        {
+            foreach (var reference in local.DeclaringSyntaxReferences)
+            {
+                if (reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax d &&
+                    d.Initializer?.Value is Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax call &&
+                    call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax m &&
+                    IsIdentifierQuoter(m.Name.Identifier.ValueText))
+                    return true;
+            }
+            return false;
         }
 
         private static bool IsThisRooted(IOperation? op)

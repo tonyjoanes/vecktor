@@ -9,12 +9,23 @@ namespace Vektor.Analyzers.Tests
     {
         private static Task Run<TAnalyzer>(string source, params DiagnosticResult[] expected)
             where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
+            => RunCore<TAnalyzer>(source, false, expected);
+
+        // References xunit.core, which is what makes the compilation look like a test assembly.
+        private static Task RunAsTestAssembly<TAnalyzer>(string source, params DiagnosticResult[] expected)
+            where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
+            => RunCore<TAnalyzer>(source, true, expected);
+
+        private static Task RunCore<TAnalyzer>(string source, bool asTestAssembly, DiagnosticResult[] expected)
+            where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
         {
             var test = new CSharpAnalyzerTest<TAnalyzer, Microsoft.CodeAnalysis.Testing.Verifiers.XUnitVerifier>
             {
                 TestCode = HoistUsings(source),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
             };
+            if (asTestAssembly)
+                test.TestState.AdditionalReferences.Add(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(FactAttribute).Assembly.Location));
             test.ExpectedDiagnostics.AddRange(expected);
             return test.RunAsync();
         }
@@ -163,5 +174,82 @@ class C { const string PASSWORD_RECOVERY = ""PasswordRecovery""; const string Pa
         [Fact]
         public Task Sec005_ignores_config_key_names() => Run<HardcodedSecretAnalyzer>(@"
 class C { string tokenKey = ""Auth:Token""; string empty = """"; }");
+
+        [Fact]
+        public Task Sec005_ignores_placeholder_and_redacted_passwords() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    string Hint = ""Server=localhost;Database=Orchard;Uid=username;Pwd=password"";
+    string Hint2 = ""Server=db;User Id=username;Password=pass"";
+    string Log(string u) => $""User {{ Username = {u}, Password = [redacted] }}"";
+    string Masked = ""Server=db;Password=****;"";
+}");
+
+        [Fact]
+        public Task Sec005_reports_localhost_credentials_as_info() => Run<HardcodedSecretAnalyzer>(@"
+class C { const string ConnectionString = {|#0:""Server=localhost;Port=54320;Database=test;Username=postgres;Password=postgres""|}; }",
+            new DiagnosticResult("SEC005", Microsoft.CodeAnalysis.DiagnosticSeverity.Info).WithLocation(0).WithArguments("ConnectionString"));
+
+        [Fact]
+        public Task Sec005_still_warns_for_remote_hosts() => Run<HardcodedSecretAnalyzer>(@"
+class C { string Cs() => {|#0:""Server=db.prod.example.com;User Id=sa;Password=Xk9!mq2;""|}; }",
+            D("SEC005").WithLocation(0).WithArguments("string literal"));
+
+        [Fact]
+        public Task Sec003_flags_same_code_outside_test_assemblies() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = {|#0:""EXPLAIN "" + q|}; } }",
+            D("SEC003").WithLocation(0).WithArguments("CommandText"));
+
+        [Fact]
+        public Task Sec003_is_skipped_in_test_assemblies() => RunAsTestAssembly<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class T { void M(System.Data.IDbCommand c, string q) { c.CommandText = ""EXPLAIN "" + q; } }");
+
+        [Fact]
+        public Task Sec005_ignores_feature_flag_and_type_name_values() => Run<HardcodedSecretAnalyzer>(@"
+class Flags
+{
+    public const string PM31088_MasterPasswordServiceEmitSalt = ""pm-31088-master-password-service-emit-salt"";
+    public const string PrivateKeyRegeneration = ""pm-12241-private-key-regeneration"";
+    public const string SecretsVersioning = ""sm-1587-secrets-versioning"";
+    public const string V2Jit = ""enable-account-encryption-v2-jit-password-registration"";
+    public const string V2 = ""pm-27278-v2-password-registration"";
+    public const string TokenIdentifier = ""SsoEmail2faSessionToken"";
+}");
+
+        [Fact]
+        public Task Sec005_still_flags_secrets_that_are_not_whole_words() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    string token = {|#0:""Xk9mQ2pLzRtY""|};
+    string apiKey = {|#1:""hunter2-secret""|};
+}",
+            D("SEC005").WithLocation(0).WithArguments("token"),
+            D("SEC005").WithLocation(1).WithArguments("apiKey"));
+
+        [Fact]
+        public Task Sec003_trusts_quoted_identifiers() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class Builder { public string QuoteIdentifier(string s) => s; }
+class T
+{
+    void M(System.Data.IDbCommand c, string name)
+    {
+        var quoted = new Builder().QuoteIdentifier(name);
+        c.CommandText = ""CREATE DATABASE "" + quoted + "";"";
+        c.CommandText = ""CREATE DATABASE "" + new Builder().QuoteIdentifier(name);
+    }
+}");
+
+        [Fact]
+        public Task Sec003_still_flags_unquoted_locals() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+class Builder { public string QuoteIdentifier(string s) => s; }
+class T
+{
+    void M(System.Data.IDbCommand c, string name)
+    {
+        var raw = name.Trim();
+        c.CommandText = {|#0:""CREATE DATABASE "" + raw|};
+    }
+}",
+            D("SEC003").WithLocation(0).WithArguments("CommandText"));
     }
 }

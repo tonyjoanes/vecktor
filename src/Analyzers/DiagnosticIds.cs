@@ -36,5 +36,12 @@ namespace Vektor.Analyzers
             "'{0}' looks like a hardcoded secret; load it from configuration or a secret store",
             Category, DiagnosticSeverity.Warning, true,
             "Secrets committed to source control are exposed to anyone with repository access.", Help("SEC005"));
+
+        /// <summary>Same rule id, reported for credentials that only reach a local development database.</summary>
+        public static readonly DiagnosticDescriptor HardcodedSecretLocal = new DiagnosticDescriptor(
+            "SEC005", "Hardcoded secret or connection string",
+            "'{0}' looks like a hardcoded secret; load it from configuration or a secret store",
+            Category, DiagnosticSeverity.Info, true,
+            "Secrets committed to source control are exposed to anyone with repository access.", Help("SEC005"));
     }
 }
