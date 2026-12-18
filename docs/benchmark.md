@@ -1,5 +1,7 @@
 # Benchmark: Roslyn rules on open-source .NET repositories
 
+Follow-up on repositories outside this corpus, plus a planted-bug recall suite: [benchmark-unseen.md](benchmark-unseen.md).
+
 This measures the Roslyn analyzers only (`vektor scan --only build`). It does **not** measure CVE reachability,
 Semgrep or Gitleaks: OSV-Scanner could not be run in the environment used, so there is no noise-reduction figure for
 reachability.
