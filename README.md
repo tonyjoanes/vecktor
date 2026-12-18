@@ -63,6 +63,26 @@ Every result carries `properties.reachability`, and reachable ones list their us
 "reachable" means "your code uses this package", not "your code calls the vulnerable method". If the analysis can't
 run (no solution found, load failure) every CVE is reported as found, never silently downgraded.
 
+## Installing the other scanners
+
+```
+vektor doctor                    # which scanners were found, with versions and paths
+vektor tools list                # pinned downloads for this platform, and what is installed
+vektor tools install             # OSV-Scanner and Gitleaks (add --force to reinstall)
+vektor tools install osv --manifest my-tools.json
+```
+
+A scan looks for each tool in this order: the `--osv-path`-style option, the `PATH`, then `~/.vektor/tools` (override the
+location with `VEKTOR_HOME`). `vektor tools install` only downloads **pinned** releases: the manifest
+(`src/Cli/Tools/tools.json`) holds a URL and a SHA-256 for each platform, the URL must be an `https://github.com/` release,
+and a download whose hash differs is discarded. Semgrep is a Python program and is not downloaded; `doctor` tells you to
+`pipx install semgrep`.
+
+**The pin file is empty in this repo.** Fill it on a machine with GitHub access with `build/pin-tools.sh` (it downloads the
+latest releases, computes the hashes itself, and writes `tools.json`), review the diff, and commit it. The script has been
+run only against a local mock server, not against real GitHub releases, so check its "not pinned" lines and the
+`member` names on first use.
+
 ## CI templates
 
 Drop-in pipelines live in [`build/ci-templates/`](build/ci-templates):

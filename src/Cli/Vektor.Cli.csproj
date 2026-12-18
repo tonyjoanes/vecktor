@@ -19,6 +19,9 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Tools\tools.json" LogicalName="Vektor.Cli.Tools.tools.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Reachability\Vektor.Reachability.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -10,7 +10,7 @@ internal sealed class OsvScanner : ExternalScanner
     public override string Name => "OSV-Scanner";
     protected override string Executable => "osv-scanner";
     protected override string? OverridePath(ScanOptions o) => o.OsvPath;
-    protected override string InstallHint => "Install it from https://github.com/google/osv-scanner or pass --osv-path.";
+    protected override string InstallHint => "Run 'vektor tools install osv', install it from https://github.com/google/osv-scanner, or pass --osv-path.";
     protected override bool ReportOnStdout => true;
 
     // 0 = clean, 1 = vulnerabilities found, 128 = nothing to scan.
