@@ -22,7 +22,7 @@ namespace Vektor.Analyzers
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // Feature-flag names ("pm-31088-master-password-service") and type names ("SsoEmail2faSessionToken") often sit in
         // constants whose names contain Password/Token/Key. Real secrets are not made of whole words.
-        private static readonly Regex KebabWords = new Regex(@"^(?:[a-z]+|\d+)(?:-(?:[a-z]+|\d+)){2,}$", RegexOptions.Compiled);
+        private static readonly Regex KebabWords = new Regex(@"^(?:[a-z]+\d*|\d+)(?:-(?:[a-z]+\d*|\d+)){2,}$", RegexOptions.Compiled);
         private static readonly Regex PascalWords = new Regex(@"^(?:[A-Z][a-z]{2,}\d*[a-z]*){3,}$", RegexOptions.Compiled);
         private static readonly string[] Placeholders =
             { "pass", "password", "pwd", "secret", "changeme", "yourpassword", "your_password", "<password>", "xxx", "xxxx" };

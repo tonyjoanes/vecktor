@@ -211,6 +211,8 @@ class Flags
     public const string PM31088_MasterPasswordServiceEmitSalt = ""pm-31088-master-password-service-emit-salt"";
     public const string PrivateKeyRegeneration = ""pm-12241-private-key-regeneration"";
     public const string SecretsVersioning = ""sm-1587-secrets-versioning"";
+    public const string V2Jit = ""enable-account-encryption-v2-jit-password-registration"";
+    public const string V2 = ""pm-27278-v2-password-registration"";
     public const string TokenIdentifier = ""SsoEmail2faSessionToken"";
 }");
 
