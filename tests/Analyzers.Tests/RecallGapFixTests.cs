@@ -185,7 +185,7 @@ static class C {
         public Task Sec002_allows_copy_through_local_from_static_constructor_settings() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
 using Newtonsoft.Json;
 static class NewtonsoftJsonMessageSerializer {
-  public static JsonSerializerSettings SerializerSettings;
+  internal static JsonSerializerSettings SerializerSettings;
   static NewtonsoftJsonMessageSerializer() {
     SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None };
   }
@@ -200,5 +200,24 @@ static class Xml {
     return new JsonSerializerSettings { TypeNameHandling = source.TypeNameHandling };
   }
 }");
+
+        // Review follow-ups
+        [Fact]
+        public Task Sec002_still_flags_copy_from_visible_settings_that_other_assemblies_could_change() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
+using Newtonsoft.Json;
+public static class Shared { public static readonly JsonSerializerSettings Source = new JsonSerializerSettings(); }
+class C { object M() => new JsonSerializerSettings { {|#0:TypeNameHandling = Shared.Source.TypeNameHandling|} }; }",
+            D("SEC002").WithLocation(0));
+
+        [Fact]
+        public Task Sec005_flags_letters_only_private_key_values() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    const string PrivateKey = {|#0:""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd""|};
+    const string ClientSecret = {|#1:""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd""|};
+    const string SecretKeyName = ""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd"";
+}",
+            D("SEC005").WithLocation(0).WithArguments("PrivateKey"),
+            D("SEC005").WithLocation(1).WithArguments("ClientSecret"));
     }
 }

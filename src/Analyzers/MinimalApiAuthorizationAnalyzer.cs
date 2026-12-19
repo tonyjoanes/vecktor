@@ -48,10 +48,6 @@ namespace Vektor.Analyzers
             context.ReportDiagnostic(Diagnostic.Create(Descriptors.MissingAuthorization, location, method.Name));
         }
 
-        /// <summary>
-        /// Helpers such as MapOrdersApi(this IEndpointRouteBuilder app) that return the builder or group leave
-        /// authorization to the caller (app.MapOrdersApi().RequireAuthorization()), which we cannot see from here.
-        /// </summary>
         private static bool IsFrameworkMap(IMethodSymbol method) =>
             method.ContainingType?.Name == "EndpointRouteBuilderExtensions" &&
             method.ContainingNamespace?.ToDisplayString() == "Microsoft.AspNetCore.Builder";
@@ -108,6 +104,10 @@ namespace Vektor.Analyzers
             return false;
         }
 
+        /// <summary>
+        /// Helpers such as MapOrdersApi(this IEndpointRouteBuilder app) that return the builder or group leave
+        /// authorization to the caller (app.MapOrdersApi().RequireAuthorization()), which we cannot see from here.
+        /// </summary>
         private static bool ReturnsEndpointBuilder(ISymbol? containing)
         {
             if (!(containing is IMethodSymbol m) || !(m.ReturnType is INamedTypeSymbol rt)) return false;

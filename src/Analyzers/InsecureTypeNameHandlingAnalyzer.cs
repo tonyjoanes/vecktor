@@ -85,6 +85,10 @@ namespace Vektor.Analyzers
                 if (heldInit is IObjectCreationOperation) { creationOverride = heldInit; break; }
             }
             if (settings == null && creationOverride == null) return false;
+            // Code outside this compilation can write to a public or protected settings member, so "never changed" can
+            // only be judged for private and internal ones (internal ignores InternalsVisibleTo).
+            if ((settings is IFieldSymbol || settings is IPropertySymbol) &&
+                settings.DeclaredAccessibility != Accessibility.Private && settings.DeclaredAccessibility != Accessibility.Internal) return false;
 
             // The settings must be created right where they are declared.
             var creation = creationOverride ?? SingleInitializer(settings!, compilation);

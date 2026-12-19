@@ -4,6 +4,6 @@
 using Newtonsoft.Json;
 public static class XmlSerializer
 {
-    public static JsonSerializerSettings Source { get; } = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None };
+    internal static JsonSerializerSettings Source { get; } = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None };
     public static JsonSerializerSettings Copy() => new JsonSerializerSettings { TypeNameHandling = Source.TypeNameHandling };
 }
