@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vektor · Security scanning for .NET</title>
+  <meta name="description" content="Vektor: Roslyn security analyzers (SEC001-SEC005) with code fixes, plus a CLI that merges Roslyn, OSV-Scanner, Semgrep and Gitleaks into one SARIF file and checks whether your code uses vulnerable NuGet packages.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090d14">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Vektor home">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.5 7v8.2c0 6.6-4.6 11.9-11.5 14.3C9.1 27.1 4.5 21.8 4.5 15.2V7L16 2.5Z" fill="none" stroke="url(#mg)" stroke-width="2" stroke-linejoin="round"/><path d="m9.5 11 6.5 10.5L22.5 11" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="mg" x1="4" y1="2" x2="28" y2="30"><stop stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs></svg>
+      <span>Vektor</span><span class="brand-tag">.NET</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#terminal">CLI</a>
+      <a href="#rules">Rules</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#ci">CI</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/tonyjoanes/vecktor">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main id="main">
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot"></span> Roslyn analyzers · CVE reachability · one SARIF file</p>
+      <h1>Security scanning for <span class="grad">.NET</span>,<br>from the compiler to CI.</h1>
+      <p class="lede">Vektor ships five security-focused Roslyn analyzers with IDE code fixes, and a <code>vektor</code> CLI that runs them through <code>dotnet build</code> alongside OSV-Scanner, Semgrep and Gitleaks. It checks whether your code actually uses each vulnerable NuGet package, and merges everything into one deduplicated SARIF 2.1.0 file.</p>
+
+      <div class="install">
+        <div class="install-row">
+          <code><span class="p">$</span> dotnet tool install -g VektorCS.Cli</code>
+          <button class="copy" type="button" data-copy="dotnet tool install -g VektorCS.Cli" aria-label="Copy install command">Copy</button>
+        </div>
+        <div class="install-row">
+          <code><span class="p">$</span> vektor scan</code>
+          <button class="copy" type="button" data-copy="vektor scan" aria-label="Copy scan command">Copy</button>
+        </div>
+        <p class="install-note"><code>VektorCS.Cli</code> and <code>VektorCS.Analyzers</code> are version <code>0.1.0-preview</code> and are not on NuGet.org yet. Until they are, build them from source: <code>dotnet pack src/Cli -c Release</code>.</p>
+      </div>
+
+      <div class="cta">
+        <a class="btn btn-primary" href="#terminal">See a real scan</a>
+        <a class="btn btn-ghost" href="https://github.com/tonyjoanes/vecktor">View on GitHub</a>
+      </div>
+    </div>
+
+    <div class="hero-term term" aria-label="Real vektor scan output">
+      <div class="term-bar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="term-title">LegacyOrders.Api · full scan</span></div>
+      <pre class="term-body"><span class="cmd"><span class="p">$</span> vektor scan LegacyOrders.Api.sln -o vektor.sarif --fail-on error</span>
+<span class="b">Vektor scan · LegacyOrders.Api.sln</span>
+
+  <span class="grn">✓</span> Roslyn analyzers   <span class="blu">4 note</span>
+  <span class="grn">✓</span> OSV-Scanner        <span class="red">2 errors</span>, <span class="blu">1 note</span>
+  <span class="gray">–</span> Semgrep            <span class="gray">skipped</span>
+  <span class="grn">✓</span> Gitleaks           <span class="grn">clean</span>
+
+<span class="b">Vulnerable dependencies</span>
+  <span class="red">Reachable — action required</span> (2)
+    System.Data.SqlClient 4.8.5  CVE-2024-0056 (high)
+      <span class="gray">src/LegacyOrders.Api/Data/OrderRepository.cs:22 uses SqlConnection (+16 more places)</span>
+    Newtonsoft.Json 12.0.1  CVE-2024-21907 (high)
+      <span class="gray">src/LegacyOrders.Api/Controllers/OrdersController.cs:25 uses JsonConvert.SerializeObject(object) (+1 more place)</span>
+  <span class="dim">Not reachable — reported as notes</span> (1)
+    <span class="gray">System.Text.Encodings.Web 4.5.0  declared but no code uses it</span>
+<span class="dim">  …</span>
+<span class="exit bad">exit 1</span> <span class="dim">findings at or above --fail-on error</span></pre>
+    </div>
+  </div>
+
+  <div class="wrap stats" aria-label="Key facts">
+    <div class="stat"><span class="stat-n">5</span><span class="stat-l">Roslyn security rules, SEC001–SEC005, each with a code fix</span></div>
+    <div class="stat"><span class="stat-n ok">20<span class="stat-d">/20</span></span><span class="stat-l">planted bugs detected in the recall suite</span></div>
+    <div class="stat"><span class="stat-n ok">0<span class="stat-d">/19</span></span><span class="stat-l">safe-trap cases with a false alarm</span></div>
+    <div class="stat"><span class="stat-n">32<span class="stat-d"> → 9</span></span><span class="stat-l">warnings on five unseen open-source repos after the gap fixes</span></div>
+  </div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section class="section" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">How Vektor works</p>
+      <h2>Four scanners in, one SARIF file and one exit code out</h2>
+      <p class="sec-sub">The CLI finds the <code>.sln</code>, <code>.slnx</code> or <code>.csproj</code>, runs the selected scanners in parallel, correlates OSV-Scanner's vulnerable packages with your code, and merges the results.</p>
+    </div>
+
+    <figure class="diagram">
+      <a href="assets/vektor-architecture.svg" class="diagram-link" aria-label="Open the architecture diagram full size">
+        <img src="assets/vektor-architecture.svg" width="1700" height="930" loading="lazy" alt="Hand-drawn architecture diagram: a scan target (.sln, .slnx or .csproj) feeds four parallel scanners: Roslyn analyzers, OSV-Scanner, Semgrep and Gitleaks. OSV-Scanner's vulnerable packages go to CVE reachability, which loads the solution with MSBuildWorkspace and marks packages Reachable, Indirect, Test-only or Not used. All results merge into one SARIF 2.1.0 file, which produces a terminal summary, the SARIF file (-o) and a CI exit code (0 ok, 1 at or above --fail-on, 2 scanner failure, 64 usage error).">
+      </a>
+      <figcaption>Drawn in Excalidraw. <span class="mobile-hint">On a small screen, scroll the diagram sideways or tap it to open it full size. </span><a href="assets/vektor-architecture.svg">Open the SVG</a> · <a href="assets/vektor-architecture.excalidraw" download>Download the editable .excalidraw source</a></figcaption>
+    </figure>
+
+    <div class="steps">
+      <article class="step"><span class="step-n">01</span><h3>Build with the analyzers injected</h3><p><code>dotnet build --no-incremental</code> with SARIF logging on for every project. The analyzer ships next to the tool and is injected into the build, so projects don't need to reference the NuGet package (<code>--no-inject</code> turns that off).</p></article>
+      <article class="step"><span class="step-n">02</span><h3>Run the external scanners</h3><p>OSV-Scanner, Semgrep and Gitleaks are used if found: the <code>--osv-path</code>-style option, then <code>PATH</code>, then <code>~/.vektor/tools</code>. A missing tool is reported as skipped, never as a failure. Gitleaks runs with <code>--redact</code>.</p></article>
+      <article class="step"><span class="step-n">03</span><h3>Check CVE reachability</h3><p>On by default. Vektor loads the solution with Roslyn and checks whether application code in a non-test project references each vulnerable NuGet package. Reachable CVEs keep their severity; the rest become notes.</p></article>
+      <article class="step"><span class="step-n">04</span><h3>Merge, report, gate</h3><p>Paths become repo-relative, duplicates are dropped, and unused rules are pruned. You get a terminal summary, one SARIF 2.1.0 file, and an exit code driven by <code>--fail-on</code>.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TERMINAL ================= -->
+<section class="section alt" id="terminal">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">CLI preview</p>
+      <h2>Real output from <code>vektor scan</code></h2>
+      <p class="sec-sub">Captured from the CLI built from <code>main</code>, scanning <code>LegacyOrders.Api.sln</code>, a deliberately unhealthy legacy orders API fixture. OSV-Scanner 2.8.0 and Gitleaks 8.30.1 came from <code>vektor tools install</code>; Semgrep was not installed, so it shows as skipped.</p>
+    </div>
+
+    <div class="term preview">
+      <div class="term-bar">
+        <span class="tl r"></span><span class="tl y"></span><span class="tl g"></span>
+        <div class="tabs" role="tablist" aria-label="Scan modes">
+          <button role="tab" id="tab-full" aria-controls="panel-full" aria-selected="true" type="button">Full scan + reachability</button>
+          <button role="tab" id="tab-build" aria-controls="panel-build" aria-selected="false" tabindex="-1" type="button">Roslyn rules only</button>
+          <button role="tab" id="tab-noreach" aria-controls="panel-noreach" aria-selected="false" tabindex="-1" type="button">Reachability off</button>
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-full" aria-labelledby="tab-full">
+        <pre class="term-body"><span class="cmd"><span class="p">$</span> vektor scan LegacyOrders.Api.sln -o vektor.sarif --fail-on error</span>
+<span class="b">Vektor scan · LegacyOrders.Api.sln</span>
+
+  <span class="grn">✓</span> Roslyn analyzers   <span class="blu">4 note</span>
+  <span class="grn">✓</span> OSV-Scanner        <span class="red">2 errors</span>, <span class="blu">1 note</span>
+  <span class="gray">–</span> Semgrep            <span class="gray">skipped</span>
+      <span class="dim">semgrep not found. Install it with 'pip install semgrep' or pass --semgrep-path.</span>
+  <span class="grn">✓</span> Gitleaks           <span class="grn">clean</span>
+
+<span class="b">Vulnerable dependencies</span>
+  <span class="red">Reachable — action required</span> (2)
+    System.Data.SqlClient 4.8.5  CVE-2024-0056 (high)
+      <span class="gray">src/LegacyOrders.Api/Data/OrderRepository.cs:22 uses SqlConnection (+16 more places)</span>
+    Newtonsoft.Json 12.0.1  CVE-2024-21907 (high)
+      <span class="gray">src/LegacyOrders.Api/Controllers/OrdersController.cs:25 uses JsonConvert.SerializeObject(object) (+1 more place)</span>
+  <span class="dim">Not reachable — reported as notes</span> (1)
+    <span class="gray">System.Text.Encodings.Web 4.5.0  declared but no code uses it</span>
+
+<span class="b">Top rules (7 findings)</span>
+  <span class="red">error</span> GHSA-5crp-9r3c-p9vr ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj:1</span>
+  <span class="red">error</span> GHSA-98g6-xh36-x2p7 ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj:1</span>
+  <span class="blu">note</span> SEC001             ×3    <span class="gray">src/LegacyOrders.Api/Controllers/OrdersController.cs:21</span>
+  <span class="blu">note</span> SEC005             ×1    <span class="gray">src/LegacyOrders.Api/Data/OrderRepository.cs:14</span>
+  <span class="blu">note</span> GHSA-ghhp-997w-qr28 ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj:1</span>
+
+SARIF written to <span class="b">vektor.sarif</span>
+<span class="exit bad">exit 1</span></pre>
+        <p class="panel-note">Two high-severity CVEs are in packages the code uses, so they are reported as errors and the scan exits 1. <code>System.Text.Encodings.Web</code> 4.5.0 has a critical advisory, but no code uses it, so it is a note. The SEC005 note is the fixture's localhost connection string, which SEC005 reports as Info.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-build" aria-labelledby="tab-build" hidden>
+        <pre class="term-body"><span class="cmd"><span class="p">$</span> vektor scan LegacyOrders.Api.sln --only build --fail-on none</span>
+<span class="b">Vektor scan · LegacyOrders.Api.sln</span>
+
+  <span class="grn">✓</span> Roslyn analyzers   <span class="blu">4 note</span>
+
+<span class="b">Top rules (4 findings)</span>
+  <span class="blu">note</span> SEC001             ×3    <span class="gray">src/LegacyOrders.Api/Controllers/OrdersController.cs:29</span>
+  <span class="blu">note</span> SEC005             ×1    <span class="gray">src/LegacyOrders.Api/Data/OrderRepository.cs:14</span>
+
+SARIF written to <span class="b">results.sarif</span>
+<span class="exit ok">exit 0</span></pre>
+        <p class="panel-note"><code>--only build</code> runs just the Roslyn rules. Three controller actions have no <code>[Authorize]</code> or <code>[AllowAnonymous]</code> (SEC001, Info by default), and the localhost connection string is a SEC005 Info.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-noreach" aria-labelledby="tab-noreach" hidden>
+        <pre class="term-body"><span class="cmd"><span class="p">$</span> vektor scan LegacyOrders.Api.sln --skip build --no-reachability --fail-on none</span>
+<span class="b">Vektor scan · LegacyOrders.Api.sln</span>
+
+  <span class="grn">✓</span> OSV-Scanner        <span class="yel">3 warnings</span>
+  <span class="gray">–</span> Semgrep            <span class="gray">skipped</span>
+      <span class="dim">semgrep not found. Install it with 'pip install semgrep' or pass --semgrep-path.</span>
+  <span class="grn">✓</span> Gitleaks           <span class="grn">clean</span>
+
+<span class="b">Top rules (3 findings)</span>
+  <span class="yel">warning</span> CVE-2021-26701     ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj</span>
+  <span class="yel">warning</span> CVE-2024-0056      ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj</span>
+  <span class="yel">warning</span> CVE-2024-21907     ×1    <span class="gray">src/LegacyOrders.Api/LegacyOrders.Api.csproj</span>
+
+SARIF written to <span class="b">results.sarif</span>
+<span class="exit ok">exit 0</span></pre>
+        <p class="panel-note"><code>--no-reachability</code> reports every CVE OSV-Scanner finds, as found. All three vulnerable packages look the same here; with reachability on, the unused <code>System.Text.Encodings.Web</code> drops to a note.</p>
+      </div>
+    </div>
+
+    <div class="reach-grid">
+      <div class="reach-card r-bad"><h3>Reachable</h3><p>Application code uses the package. Evidence: file, line, symbol.</p><span class="lvl">by severity: critical/high <b>error</b>, medium <b>warning</b>, low <b>note</b></span></div>
+      <div class="reach-card"><h3>Indirect</h3><p>In a project's dependency closure, but never referenced: "declared but unused" or "transitive only".</p><span class="lvl">SARIF <b>note</b></span></div>
+      <div class="reach-card"><h3>Test-only</h3><p>Only test projects use it.</p><span class="lvl">SARIF <b>note</b></span></div>
+      <div class="reach-card"><h3>Not used</h3><p>Not in any project of the solution.</p><span class="lvl">SARIF <b>note</b></span></div>
+      <div class="reach-card"><h3>Not analyzed</h3><p>Not a NuGet package (npm, PyPI, …); no code correlation is attempted.</p><span class="lvl">by severity</span></div>
+    </div>
+    <p class="fineprint">Reachability is package-level, not function-level: NuGet advisories don't say which functions are vulnerable, so "reachable" means "your code uses this package". If the analysis can't run, every CVE is reported as found, never silently downgraded. Every result carries <code>properties.reachability</code>, and reachable ones list usage sites as <code>relatedLocations</code>.</p>
+  </div>
+</section>
+
+<!-- ================= RULES ================= -->
+<section class="section" id="rules">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">What Vektor catches</p>
+      <h2>Five Roslyn rules, each with a code fix</h2>
+      <p class="sec-sub">Examples come from the planted-bug recall suite in <a href="https://github.com/tonyjoanes/vecktor/tree/main/benchmarks/recall">benchmarks/recall</a>. Pick a rule to see vulnerable code next to a safe version.</p>
+    </div>
+
+    <div class="rules">
+      <div class="rule-list" role="tablist" aria-label="Rules" aria-orientation="vertical">
+        <button role="tab" type="button" class="rule-btn" id="rt-SEC001" aria-controls="rp-SEC001" aria-selected="true" data-rule="SEC001"><span class="rid">SEC001</span><span class="rname">Missing authorization on endpoint</span><span class="sev info">Info</span></button>
+        <button role="tab" type="button" class="rule-btn" id="rt-SEC002" aria-controls="rp-SEC002" aria-selected="false" tabindex="-1" data-rule="SEC002"><span class="rid">SEC002</span><span class="rname">Insecure JSON TypeNameHandling</span><span class="sev warn">Warning</span></button>
+        <button role="tab" type="button" class="rule-btn" id="rt-SEC003" aria-controls="rp-SEC003" aria-selected="false" tabindex="-1" data-rule="SEC003"><span class="rid">SEC003</span><span class="rname">Raw SQL from interpolated or concatenated string</span><span class="sev warn">Warning</span></button>
+        <button role="tab" type="button" class="rule-btn" id="rt-SEC004" aria-controls="rp-SEC004" aria-selected="false" tabindex="-1" data-rule="SEC004"><span class="rid">SEC004</span><span class="rname">Weak System.Random in security context</span><span class="sev warn">Warning</span></button>
+        <button role="tab" type="button" class="rule-btn" id="rt-SEC005" aria-controls="rp-SEC005" aria-selected="false" tabindex="-1" data-rule="SEC005"><span class="rid">SEC005</span><span class="rname">Hardcoded secret or connection string</span><span class="sev warn">Warning</span></button>
+      </div>
+
+      <div class="rule-panels">
+        <!-- SEC001 -->
+        <article class="rule-panel" role="tabpanel" id="rp-SEC001" aria-labelledby="rt-SEC001">
+          <header class="rp-head"><span class="rid big">SEC001</span><h3>Missing authorization on endpoint</h3><span class="sev info">Info by default</span></header>
+          <p>Public controller actions with an HTTP verb attribute must declare <code>[Authorize]</code> or <code>[AllowAnonymous]</code> on the action or controller. Minimal API <code>MapGet</code>/<code>MapPost</code>/… calls are flagged unless the endpoint chain, the handler, or its group declares authorization, and app-defined <code>MapGet</code> wrappers are checked too. It defaults to Info because anonymous-by-design apps are common; raise it with <code>dotnet_diagnostic.SEC001.severity = warning</code>.</p>
+          <div class="cmp">
+            <div class="code bad"><div class="code-h"><span class="tag">Vulnerable</span><span>SEC001-bad-controller-action.cs</span></div><pre><code><span class="k">using</span> Microsoft.AspNetCore.Mvc;
+<span class="k">public class</span> <span class="t">OrdersController</span> : <span class="t">ControllerBase</span>
+{
+    [<span class="t">HttpGet</span>]
+    <span class="k">public string</span> <mark>List</mark>() =&gt; <span class="s">"orders"</span>;
+}</code></pre></div>
+            <div class="code good"><div class="code-h"><span class="tag">Safe</span><span>SEC001-ok-authorize-on-controller.cs</span></div><pre><code><span class="k">using</span> Microsoft.AspNetCore.Authorization;
+<span class="k">using</span> Microsoft.AspNetCore.Mvc;
+[<span class="t">Authorize</span>]
+<span class="k">public class</span> <span class="t">OrdersController</span> : <span class="t">ControllerBase</span>
+{
+    [<span class="t">HttpGet</span>]
+    <span class="k">public string</span> List() =&gt; <span class="s">"orders"</span>;
+}</code></pre></div>
+          </div>
+          <p class="fix"><span>Code fix</span> <code>Add [Authorize]</code> · <code>Add [AllowAnonymous] (explicitly public)</code> · on minimal APIs <code>Add .RequireAuthorization()</code> · <code>Add .AllowAnonymous() (explicitly public)</code></p>
+          <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/rules/SEC001.md">SEC001 rule docs →</a>
+        </article>
+
+        <!-- SEC002 -->
+        <article class="rule-panel" role="tabpanel" id="rp-SEC002" aria-labelledby="rt-SEC002" hidden>
+          <header class="rp-head"><span class="rid big">SEC002</span><h3>Insecure JSON TypeNameHandling</h3><span class="sev warn">Warning</span></header>
+          <p>Setting Newtonsoft.Json <code>TypeNameHandling</code> to anything but <code>None</code> enables type-injection attacks. SEC002 is skipped in test assemblies, and it does not flag <code>TypeNameHandling</code> copied from another settings object that is created with <code>None</code> (or left unset) and never changed afterwards.</p>
+          <div class="cmp">
+            <div class="code bad"><div class="code-h"><span class="tag">Vulnerable</span><span>SEC002-bad-all.cs</span></div><pre><code><span class="k">using</span> Newtonsoft.Json;
+<span class="k">public static class</span> <span class="t">Serializer</span>
+{
+    <span class="k">public static</span> <span class="t">JsonSerializerSettings</span> Settings() =&gt;
+        <span class="k">new</span> <span class="t">JsonSerializerSettings</span> { TypeNameHandling = <mark><span class="t">TypeNameHandling</span>.All</mark> };
+}</code></pre></div>
+            <div class="code good"><div class="code-h"><span class="tag">Safe</span><span>SEC002-ok-none.cs</span></div><pre><code><span class="k">using</span> Newtonsoft.Json;
+<span class="k">public static class</span> <span class="t">Serializer</span>
+{
+    <span class="k">public static</span> <span class="t">JsonSerializerSettings</span> Settings() =&gt;
+        <span class="k">new</span> <span class="t">JsonSerializerSettings</span> { TypeNameHandling = <span class="t">TypeNameHandling</span>.None };
+}</code></pre></div>
+          </div>
+          <p class="fix"><span>Code fix</span> <code>Use TypeNameHandling.None</code></p>
+          <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/rules/SEC002.md">SEC002 rule docs →</a>
+        </article>
+
+        <!-- SEC003 -->
+        <article class="rule-panel" role="tabpanel" id="rp-SEC003" aria-labelledby="rt-SEC003" hidden>
+          <header class="rp-head"><span class="rid big">SEC003</span><h3>Raw SQL from interpolated or concatenated string</h3><span class="sev warn">Warning</span></header>
+          <p>Flags <code>FromSqlRaw</code>/<code>ExecuteSqlRaw</code>/<code>SqlCommand</code>/<code>CommandText</code> fed by non-constant interpolation or concatenation, including locals assigned a concatenated or interpolated SQL string earlier in the same method. It is skipped in test assemblies and trusts <code>QuoteIdentifier</code> output.</p>
+          <div class="cmp">
+            <div class="code bad"><div class="code-h"><span class="tag">Vulnerable</span><span>SEC003-bad-sqlcommand-interpolated.cs</span></div><pre><code><span class="k">using</span> System.Data.SqlClient;
+<span class="k">public class</span> <span class="t">Users</span>
+{
+    <span class="k">public</span> <span class="t">SqlCommand</span> Find(<span class="k">string</span> name) =&gt;
+        <span class="k">new</span> <span class="t">SqlCommand</span>(<mark>$<span class="s">"SELECT * FROM Users WHERE Name = '{</span><span class="i">name</span><span class="s">}'"</span></mark>);
+}</code></pre></div>
+            <div class="code good"><div class="code-h"><span class="tag">Safe</span><span>SEC003-ok-parameters.cs</span></div><pre><code><span class="k">using</span> System.Data.SqlClient;
+<span class="k">public class</span> <span class="t">Users</span>
+{
+    <span class="k">public</span> <span class="t">SqlCommand</span> Find(<span class="k">string</span> name)
+    {
+        <span class="k">var</span> cmd = <span class="k">new</span> <span class="t">SqlCommand</span>(<span class="s">"SELECT * FROM Users WHERE Name = @name"</span>);
+        <span class="k">return</span> cmd;
+    }
+}</code></pre></div>
+          </div>
+          <p class="fix"><span>Code fix</span> <code>Use FromSqlInterpolated (parameterized)</code> for interpolated <code>*Raw</code> calls. Concatenated SQL has no automatic fix; use parameters.</p>
+          <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/rules/SEC003.md">SEC003 rule docs →</a>
+        </article>
+
+        <!-- SEC004 -->
+        <article class="rule-panel" role="tabpanel" id="rp-SEC004" aria-labelledby="rt-SEC004" hidden>
+          <header class="rp-head"><span class="rid big">SEC004</span><h3>Weak System.Random in security context</h3><span class="sev warn">Warning</span></header>
+          <p>Flags <code>new Random()</code> inside members, types or variables whose names suggest tokens, keys, salts, passwords and similar. <code>System.Random</code> is predictable and must not generate security values.</p>
+          <div class="cmp">
+            <div class="code bad"><div class="code-h"><span class="tag">Vulnerable</span><span>SEC004-bad-token-method.cs</span></div><pre><code><span class="k">using</span> System;
+<span class="k">public class</span> <span class="t">TokenService</span>
+{
+    <span class="k">public string</span> GenerateResetToken()
+    {
+        <span class="k">var</span> rng = <mark><span class="k">new</span> <span class="t">Random</span>()</mark>;
+        <span class="k">return</span> rng.Next(<span class="n">100000</span>, <span class="n">999999</span>).ToString();
+    }
+}</code></pre></div>
+            <div class="code good"><div class="code-h"><span class="tag">Safe</span><span>SEC004-ok-crypto-rng.cs</span></div><pre><code><span class="k">using</span> System.Security.Cryptography;
+<span class="k">public class</span> <span class="t">TokenService</span>
+{
+    <span class="k">public int</span> GenerateToken() =&gt;
+        <span class="t">RandomNumberGenerator</span>.GetInt32(<span class="n">100000</span>, <span class="n">999999</span>);
+}</code></pre></div>
+          </div>
+          <p class="fix"><span>Code fix</span> <code>Use RandomNumberGenerator.GetInt32</code> (for <code>new Random().Next(..)</code>)</p>
+          <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/rules/SEC004.md">SEC004 rule docs →</a>
+        </article>
+
+        <!-- SEC005 -->
+        <article class="rule-panel" role="tabpanel" id="rp-SEC005" aria-labelledby="rt-SEC005" hidden>
+          <header class="rp-head"><span class="rid big">SEC005</span><h3>Hardcoded secret or connection string</h3><span class="sev warn">Warning</span></header>
+          <p>Flags literals assigned to secret-named symbols, connection strings containing <code>Password=</code>, and <code>Bearer &lt;token&gt;</code> literals. Letters-only values are also flagged when they are long (24+ characters), mix case, and are assigned to a clearly secret-named symbol such as <code>JWT_SECRET_KEY</code>. Placeholders and redacted passwords are ignored, and localhost development credentials are reported as Info.</p>
+          <div class="cmp">
+            <div class="code bad"><div class="code-h"><span class="tag">Vulnerable</span><span>SEC005-bad-letter-only-secret.cs</span></div><pre><code><span class="k">public static class</span> <span class="t">AuthorizationConstants</span>
+{
+    <span class="k">public const string</span> JWT_SECRET_KEY =
+        <mark><span class="s">"SecretKeyOfDoomThatMustBeAMinimumNumberOfBytes"</span></mark>;
+}</code></pre></div>
+            <div class="code good"><div class="code-h"><span class="tag">Safe</span><span>loaded from the environment</span></div><pre><code><span class="k">public static class</span> <span class="t">AuthorizationConstants</span>
+{
+    <span class="k">public static readonly string</span> JWT_SECRET_KEY =
+        <span class="t">Environment</span>.GetEnvironmentVariable(<span class="s">"JWT_SECRET_KEY"</span>) ?? <span class="k">string</span>.Empty;
+}</code></pre></div>
+          </div>
+          <p class="fix"><span>Code fix</span> <code>Read from environment variable JWT_SECRET_KEY</code>, which replaces the literal with <code>System.Environment.GetEnvironmentVariable("JWT_SECRET_KEY") ?? string.Empty</code>. The safe side shows that replacement.</p>
+          <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/rules/SEC005.md">SEC005 rule docs →</a>
+        </article>
+      </div>
+    </div>
+
+    <div class="layers">
+      <h3>Two ways to use the rules</h3>
+      <div class="layer-grid">
+        <div class="layer"><h4>In the IDE and your build</h4><p>Reference the <code>VektorCS.Analyzers</code> package, which ships the analyzers and code fixes together (targets <code>netstandard2.0</code>). Findings show up as you type, with Ctrl+. fixes.</p></div>
+        <div class="layer"><h4>Through the CLI</h4><p><code>vektor scan</code> injects the analyzer into <code>dotnet build</code>, so nothing needs adding to the projects. By default it keeps security diagnostics only: <code>SEC*</code>, <code>CA2100</code>, <code>CA3xxx</code> and <code>CA5xxx</code>.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BENCHMARKS ================= -->
+<section class="section alt" id="benchmarks">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Benchmarks, honestly</p>
+      <h2>Measured, including what the numbers don't say</h2>
+      <p class="sec-sub">All figures are from <a href="https://github.com/tonyjoanes/vecktor/blob/main/docs/benchmark-unseen.md">docs/benchmark-unseen.md</a> on <code>main</code>, after the six analyzer gaps were fixed. They measure the Roslyn rules only (<code>vektor scan --only build</code>), not reachability, Semgrep or Gitleaks.</p>
+    </div>
+
+    <div class="bench-cards">
+      <article class="bench">
+        <h3>Planted-bug recall</h3>
+        <p class="bench-big ok">20<span>/20</span></p>
+        <div class="bar" role="img" aria-label="20 of 20 planted bugs detected"><span style="width:100%" class="ok"></span></div>
+        <p>Every planted bug across SEC001–SEC005 was detected: <b>100%</b>, up from 17/20 (85%) before the gap fixes.</p>
+      </article>
+      <article class="bench">
+        <h3>Safe-trap false alarms</h3>
+        <p class="bench-big ok">0<span>/19</span></p>
+        <div class="bar" role="img" aria-label="0 of 19 safe-trap cases with a false alarm"><span style="width:0%" class="ok"></span><i class="bar-zero">0</i></div>
+        <p>None of the 19 safe or Info trap cases raised a false alarm: <b>0%</b>, down from 3/19 (16%).</p>
+      </article>
+      <article class="bench">
+        <h3>Unseen repos: warnings</h3>
+        <p class="bench-big">32<span> → </span>9</p>
+        <div class="bar dual" role="img" aria-label="Warnings dropped from 32 to 9"><span style="width:28.125%" class="ok"></span><span class="before" style="width:100%"></span></div>
+        <p>On MassTransit, Hangfire, CleanArchitecture, eShopOnWeb and SimplCommerce, none of which were in the earlier tuning corpus. No test-code findings remain.</p>
+      </article>
+    </div>
+
+    <div class="table-wrap">
+      <table class="bench-table">
+        <caption>Unseen repositories rescanned after the six gap fixes, same commits, <code>vektor scan &lt;solution&gt; --only build --fail-on none</code></caption>
+        <thead><tr><th scope="col">Repository</th><th scope="col" class="num">Warnings before</th><th scope="col" class="num">Warnings after</th><th scope="col">What changed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">MassTransit</th><td class="num">9</td><td class="num">3</td><td>6 SEC002 findings in test projects gone. 2 SEC002 copies whose source can be reconfigured, and 1 SEC005 false positive, remain.</td></tr>
+          <tr><th scope="row">Hangfire</th><td class="num">20</td><td class="num">2</td><td>18 SEC002 findings in test projects gone; the 2 intentional production findings remain.</td></tr>
+          <tr><th scope="row">CleanArchitecture</th><td class="num">0</td><td class="num">0</td><td>Still clean. Its endpoints go through a wrapper and its groups call <code>RequireAuthorization()</code>.</td></tr>
+          <tr><th scope="row">eShopOnWeb</th><td class="num">1</td><td class="num">2</td><td><code>JWT_SECRET_KEY</code> is now reported, next to <code>DEFAULT_PASSWORD</code>.</td></tr>
+          <tr><th scope="row">SimplCommerce</th><td class="num">2</td><td class="num">2</td><td>No change.</td></tr>
+          <tr class="total"><th scope="row">Total</th><td class="num">32</td><td class="num">9</td><td>Of the 9: 6 true positives, 2 SEC002 copies in MassTransit, and 1 SEC005 false positive.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="recall-wrap">
+      <h3>Recall suite by rule, after the fixes</h3>
+      <div class="recall-grid">
+        <div class="recall-row head"><span>Rule</span><span>Planted bugs detected</span><span>Trap cases with a false alarm</span></div>
+        <div class="recall-row"><span class="rid">SEC001</span><span><i class="rb"><b style="width:100%"></b></i>4/4</span><span><i class="rb empty"></i>0/4</span></div>
+        <div class="recall-row"><span class="rid">SEC002</span><span><i class="rb"><b style="width:100%"></b></i>4/4</span><span><i class="rb empty"></i>0/4</span></div>
+        <div class="recall-row"><span class="rid">SEC003</span><span><i class="rb"><b style="width:100%"></b></i>4/4</span><span><i class="rb empty"></i>0/5</span></div>
+        <div class="recall-row"><span class="rid">SEC004</span><span><i class="rb"><b style="width:100%"></b></i>3/3</span><span><i class="rb empty"></i>0/2</span></div>
+        <div class="recall-row"><span class="rid">SEC005</span><span><i class="rb"><b style="width:100%"></b></i>5/5</span><span><i class="rb empty"></i>0/4</span></div>
+      </div>
+    </div>
+
+    <div class="caveats">
+      <h3>Caveats from the report</h3>
+      <ul>
+        <li>The recall suite is hand-written, and its cases were written after reading the analyzers and the unseen-repo results, so it is not an independent sample.</li>
+        <li>Five repositories is a small sample, and SEC003 and SEC004 barely fired on real code, so the unseen-repo numbers say most about SEC002 and SEC001.</li>
+        <li>Triage verdicts are one reviewer's reading, not confirmed with the maintainers.</li>
+        <li>On the earlier corpus, rescanned at current heads, Jellyfin went from 18 to 19 warnings: a new SEC003 on a local SQL string built by interpolation.</li>
+      </ul>
+      <p><a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/benchmark-unseen.md">Full methodology and triage →</a> · <a class="doc-link" href="https://github.com/tonyjoanes/vecktor/blob/main/docs/benchmark.md">Earlier benchmark on seven repos →</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CI ================= -->
+<section class="section" id="ci">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Drop into CI</p>
+      <h2>One scan step, results in code scanning</h2>
+      <p class="sec-sub">Drop-in templates live in <a href="https://github.com/tonyjoanes/vecktor/tree/main/build/ci-templates">build/ci-templates</a> for GitHub Actions and Azure DevOps. Both run <code>vektor scan -o vektor.sarif --fail-on error</code> and publish the SARIF even when the scan fails the build.</p>
+    </div>
+
+    <div class="ci-grid">
+      <div class="term ci-code">
+        <div class="term-bar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="term-title">.github/workflows/vektor.yml</span><button class="copy" type="button" data-copy-target="#ci-yaml" aria-label="Copy workflow YAML">Copy</button></div>
+<pre class="term-body" id="ci-yaml"><span class="c"># Copy to .github/workflows/vektor.yml. Findings appear under Security &gt; Code scanning.</span>
+<span class="k">name:</span> Vektor security scan
+
+<span class="k">on:</span>
+  <span class="k">push:</span>
+    <span class="k">branches:</span> [main]
+  <span class="k">pull_request:</span>
+
+<span class="k">permissions:</span>
+  <span class="k">contents:</span> read
+  <span class="k">security-events:</span> write   <span class="c"># needed to upload SARIF to code scanning</span>
+
+<span class="k">jobs:</span>
+  <span class="k">vektor:</span>
+    <span class="k">runs-on:</span> ubuntu-latest
+    <span class="k">steps:</span>
+      - <span class="k">uses:</span> actions/checkout@v4
+      - <span class="k">uses:</span> actions/setup-dotnet@v4
+        <span class="k">with:</span>
+          <span class="k">dotnet-version:</span> <span class="s">'10.0.x'</span>
+      - <span class="k">name:</span> Install Vektor
+        <span class="k">run:</span> dotnet tool install -g VektorCS.Cli
+      - <span class="k">name:</span> Scan
+        <span class="k">run:</span> vektor scan -o vektor.sarif --fail-on error
+      - <span class="k">name:</span> Upload SARIF
+        <span class="k">if:</span> always() &amp;&amp; hashFiles('vektor.sarif') != ''
+        <span class="k">uses:</span> github/codeql-action/upload-sarif@v3
+        <span class="k">with:</span>
+          <span class="k">sarif_file:</span> vektor.sarif
+          <span class="k">category:</span> vektor</pre>
+      </div>
+
+      <div class="ci-side">
+        <h3>Exit codes</h3>
+        <dl class="exits">
+          <div><dt class="e0">0</dt><dd>ok</dd></div>
+          <div><dt class="e1">1</dt><dd>findings at or above <code>--fail-on</code> (default <code>error</code>)</dd></div>
+          <div><dt class="e2">2</dt><dd>a scanner failed</dd></div>
+          <div><dt class="e3">64</dt><dd>usage error</dd></div>
+        </dl>
+        <h3>Useful flags</h3>
+        <ul class="flags">
+          <li><code>--fail-on &lt;level&gt;</code> <span>none | note | warning | error</span></li>
+          <li><code>-o, --output &lt;file&gt;</code> <span>merged SARIF (default results.sarif)</span></li>
+          <li><code>--only / --skip &lt;list&gt;</code> <span>build, osv, semgrep, gitleaks</span></li>
+          <li><code>--no-reachability</code> <span>report every CVE as found</span></li>
+          <li><code>vektor doctor</code> <span>which scanners were found, and where</span></li>
+          <li><code>vektor tools install</code> <span>pinned OSV-Scanner and Gitleaks, SHA-256 checked</span></li>
+        </ul>
+        <p class="fineprint">The templates assume <code>VektorCS.Cli</code> is on NuGet.org, which it is not yet, and their YAML has been parsed but they have not been run on the real platforms.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 27.5 7v8.2c0 6.6-4.6 11.9-11.5 14.3C9.1 27.1 4.5 21.8 4.5 15.2V7L16 2.5Z" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round"/><path d="m9.5 11 6.5 10.5L22.5 11" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vektor</span></div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/tonyjoanes/vecktor">Repository</a>
+      <a href="https://github.com/tonyjoanes/vecktor/blob/main/README.md">README</a>
+      <a href="https://github.com/tonyjoanes/vecktor/blob/main/docs/benchmark-unseen.md">Benchmarks</a>
+      <a href="https://github.com/tonyjoanes/vecktor/tree/main/docs/rules">Rule docs</a>
+      <a href="https://github.com/tonyjoanes/vecktor/issues">Issues</a>
+    </nav>
+    <p class="fineprint">No license file is published in the repository.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
