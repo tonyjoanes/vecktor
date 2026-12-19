@@ -60,10 +60,14 @@ namespace Vektor.Analyzers
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.SqlInjection, a.Value.Syntax.GetLocation(), "CommandText"));
         }
 
-        private static bool IsDynamic(IOperation op)
+        private static bool IsDynamic(IOperation op) => IsDynamic(op, 0);
+
+        private static bool IsDynamic(IOperation op, int depth)
         {
             op = Unwrap(op);
             if (op.ConstantValue.HasValue) return false;
+            // SQL built into a local earlier in the same method: var sql = "..." + term; cmd.CommandText = sql;
+            if (op is ILocalReferenceOperation local && depth < 4) return LocalHoldsDynamicSql(local, depth);
             if (op is IInterpolatedStringOperation interp)
             {
                 foreach (var part in interp.Parts)
@@ -71,14 +75,16 @@ namespace Vektor.Analyzers
                 return false;
             }
             return op is IBinaryOperation bin && bin.OperatorKind == BinaryOperatorKind.Add &&
-                   (IsUntrusted(bin.LeftOperand) || IsUntrusted(bin.RightOperand) || IsDynamic(bin.LeftOperand) || IsDynamic(bin.RightOperand));
+                   (IsUntrusted(bin.LeftOperand) || IsUntrusted(bin.RightOperand) || IsDynamic(bin.LeftOperand, depth) || IsDynamic(bin.RightOperand, depth));
         }
 
         /// <summary>
         /// Constants and members of this instance (injected configuration such as schema/table names, which cannot be
         /// parameterized anyway) are trusted. Parameters, locals and anything computed are not.
         /// </summary>
-        private static bool IsUntrusted(IOperation op)
+        private static bool IsUntrusted(IOperation op) => IsUntrusted(op, 0);
+
+        private static bool IsUntrusted(IOperation op, int depth)
         {
             op = Unwrap(op);
             if (op.ConstantValue.HasValue) return false;
@@ -87,12 +93,48 @@ namespace Vektor.Analyzers
                 case IFieldReferenceOperation f: return !IsThisRooted(f.Instance) && !f.Field.IsStatic;
                 case IPropertyReferenceOperation p: return !IsThisRooted(p.Instance) && !p.Property.IsStatic;
                 case IInvocationOperation inv when inv.TargetMethod.Name == "nameof": return false;
-                case IBinaryOperation bin when bin.OperatorKind == BinaryOperatorKind.Add: return IsDynamic(bin);
+                case IBinaryOperation bin when bin.OperatorKind == BinaryOperatorKind.Add: return IsDynamic(bin, depth);
                 // SqlCommandBuilder.QuoteIdentifier and friends exist to make an identifier safe to splice into SQL.
                 case IInvocationOperation inv when IsIdentifierQuoter(inv.TargetMethod.Name): return false;
                 case ILocalReferenceOperation l when IsAssignedFromQuoter(l.Local): return false;
                 default: return true;
             }
+        }
+
+
+        /// <summary>
+        /// A local holds dynamic SQL when its declaration initializer, or an assignment to it anywhere in the same
+        /// method, is a dynamic interpolated/concatenated string. Parameters are not locals, so SQL passed in by a
+        /// caller is still not inspected.
+        /// </summary>
+        private static bool LocalHoldsDynamicSql(ILocalReferenceOperation local, int depth)
+        {
+            foreach (var reference in local.Local.DeclaringSyntaxReferences)
+            {
+                if (reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax d && d.Initializer != null)
+                {
+                    var model = local.SemanticModel;
+                    if (model != null && model.SyntaxTree == d.SyntaxTree)
+                    {
+                        var init = model.GetOperation(d.Initializer.Value);
+                        if (init != null && IsDynamic(init, depth + 1)) return true;
+                    }
+                }
+            }
+
+            IOperation root = local;
+            while (root.Parent != null) root = root.Parent;
+            foreach (var node in root.DescendantsAndSelf())
+            {
+                if (node is ISimpleAssignmentOperation a && a.Target is ILocalReferenceOperation t &&
+                    SymbolEqualityComparer.Default.Equals(t.Local, local.Local) && IsDynamic(a.Value, depth + 1))
+                    return true;
+                if (node is ICompoundAssignmentOperation c && c.Target is ILocalReferenceOperation ct &&
+                    SymbolEqualityComparer.Default.Equals(ct.Local, local.Local) &&
+                    (IsUntrusted(c.Value, depth + 1) || IsDynamic(c.Value, depth + 1)))
+                    return true;
+            }
+            return false;
         }
 
         private static bool IsIdentifierQuoter(string name) => name == "QuoteIdentifier";

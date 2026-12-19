@@ -104,7 +104,7 @@ with all six analyzers and compares the reported SEC diagnostics with the marker
 
 **Recall: 17/20 (85%). False alarms: 3 of 19 trap cases (16%), 4 diagnostics.**
 
-### Known gaps recorded by the suite
+### Known gaps recorded by the suite (as of PR #8; all six fixed afterwards, see below)
 
 | Case | What happens | Cause |
 |---|---|---|
@@ -167,3 +167,71 @@ with all six analyzers and compares the reported SEC diagnostics with the marker
   reading the analyzers and the unseen-repo results, so it is not an independent sample.
 - No rule was changed in this PR; the gaps above are listed as follow-ups.
 - Timings are single runs on one machine and mostly measure the build.
+
+## After fixing the six gaps
+
+The six gaps above were fixed in a follow-up PR. The tables above are the PR #8 baseline and are left unchanged.
+
+### Recall suite
+
+The `known-gap: yes` markers were removed from all six cases.
+
+| Rule | Planted bugs | Detected | Missed | Safe/Info trap cases | False alarms | Recall | Trap cases with a false alarm |
+|---|---|---|---|---|---|---|---|
+| SEC001 | 4 | 4 | 0 | 4 | 0 | 100% | 0/4 (0%) |
+| SEC002 | 4 | 4 | 0 | 4 | 0 | 100% | 0/4 (0%) |
+| SEC003 | 4 | 4 | 0 | 5 | 0 | 100% | 0/5 (0%) |
+| SEC004 | 3 | 3 | 0 | 2 | 0 | 100% | 0/2 (0%) |
+| SEC005 | 5 | 5 | 0 | 4 | 0 | 100% | 0/4 (0%) |
+| **All** | 20 | 20 | 0 | 19 | 0 | 100% | 0/19 (0%) |
+
+
+**Recall: 20/20 (100%), up from 17/20 (85%). Safe-trap false alarms: 0/19 (0%), down from 3/19 (16%).**
+
+### What changed
+
+- **SEC002** is skipped in test assemblies, like SEC003-SEC005.
+- **SEC002** does not flag `TypeNameHandling` copied from another settings object (directly or through a local) when that
+  object is created in this compilation with `TypeNameHandling` absent or `None`, including creation in a static
+  constructor, and is never assigned again, has no later `TypeNameHandling` assignment, and is not passed as an argument.
+- **SEC001** also checks app-defined extension methods named `MapGet`/`MapPost`/`MapPut`/`MapDelete`/`MapPatch`/`MapMethods`
+  whose receiver is an `IEndpointRouteBuilder`. The framework call inside such a wrapper is not reported separately.
+  Plain `Map`, non-extension methods and methods on other receiver types are not treated as wrappers.
+- **SEC001** treats a parameter or local as secured when `RequireAuthorization()` or `AllowAnonymous()` was called on it
+  earlier in the same method as an unconditional straight-line statement.
+- **SEC003** follows locals: if a local's initializer or an assignment to it in the same method is dynamic SQL, passing
+  the local to a sink is flagged.
+- **SEC005** flags letters-only values of at least 24 characters that mix upper and lower case, when the symbol name
+  clearly denotes a secret (`secret`, `password`, `passwd`, `pwd`, `privatekey`, including `..._SECRET_KEY`), the name is
+  not descriptive (`...Name`, `...Policy`, `...Type`, ...), the value is not a placeholder, and the literal is the assigned
+  value itself rather than a key passed to an indexer or call.
+
+### Unseen repositories rescanned
+
+Same commits as above, `vektor scan <solution> --only build --fail-on none`.
+
+| Repo | Warnings before | Warnings after | SEC001 notes before → after | Change |
+|---|---|---|---|---|
+| MassTransit | 9 | 3 | 0 → 0 | 6 SEC002 findings in test projects gone. The 2 SEC002 copies in `NewtonsoftXmlJsonMessageSerializer` are still reported: `SerializerSettings`/`DeserializerSettings` are reassigned by `ConfigureNewtonsoftJsonSerializer` (`SerializerSettings = configure(SerializerSettings)`), so they are not provably `None`. The SEC005 false positive on `CancellationTokenOverloadMethodRuleId` remains. |
+| Hangfire | 20 | 2 | 0 → 0 | 18 SEC002 findings in test projects gone; the 2 intentional production findings remain. |
+| CleanArchitecture | 0 | 0 | 0 → 0 | Still clean. Its endpoints go through the wrapper and its groups call `RequireAuthorization()`. |
+| eShopOnWeb | 1 | 2 | 5 → 5 | `JWT_SECRET_KEY` (line 11) is now reported, next to `DEFAULT_PASSWORD`. |
+| SimplCommerce | 2 | 2 | 38 → 38 | No change. |
+
+Totals: **32 → 9 warnings**. Of the 9: 6 true positives (Hangfire 2, eShopOnWeb 2 including the newly found `JWT_SECRET_KEY`,
+SimplCommerce 2 opt-in), 2 SEC002 copies in MassTransit whose source can be reconfigured, and 1 SEC005 false positive
+(MassTransit `CancellationTokenOverloadMethodRuleId`). No test-code findings remain.
+
+### PR #7 corpus rescanned
+
+These repos were cloned at their current heads, not the commits in [benchmark.md](benchmark.md), so only the difference
+between `main` before and after this change, on the same checkout, is meaningful.
+
+| Repo | Before | After | Change |
+|---|---|---|---|
+| Jellyfin | 18 warnings | 19 warnings | New SEC003 on `SqliteDatabaseProvider.PurgeDatabase`: a local `deleteAllQuery` built by interpolating table names into `DELETE FROM "..."` and passed to `ExecuteSqlRawAsync`. |
+| OrchardCore | 2 warnings | 2 warnings | No change. An earlier version of the SEC005 change flagged `NoPassword = settings["NoPasswordForExternalUsers"]`; requiring the literal to be the assigned value removed that. |
+| Bitwarden server | 3 warnings | 3 warnings | No change. |
+| Ocelot (samples solution) | 0 warnings | 0 warnings | No change. |
+| btcpayserver | 0 warnings | 0 warnings | No change. |
+| nopCommerce, Squidex | not rescanned | not rescanned | No single solution file at the root of the current head. |

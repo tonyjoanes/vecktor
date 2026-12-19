@@ -7,12 +7,12 @@ namespace Vektor.Analyzers.Tests
 {
     public class RuleTests
     {
-        private static Task Run<TAnalyzer>(string source, params DiagnosticResult[] expected)
+        protected static Task Run<TAnalyzer>(string source, params DiagnosticResult[] expected)
             where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
             => RunCore<TAnalyzer>(source, false, expected);
 
         // References xunit.core, which is what makes the compilation look like a test assembly.
-        private static Task RunAsTestAssembly<TAnalyzer>(string source, params DiagnosticResult[] expected)
+        protected static Task RunAsTestAssembly<TAnalyzer>(string source, params DiagnosticResult[] expected)
             where TAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer, new()
             => RunCore<TAnalyzer>(source, true, expected);
 
