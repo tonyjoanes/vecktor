@@ -137,7 +137,18 @@ namespace Vektor.Analyzers
             return false;
         }
 
-        private static bool IsIdentifierQuoter(string name) => name == "QuoteIdentifier";
+        /// <summary>
+        /// Methods that exist to make a value safe to splice into SQL: QuoteIdentifier, DelimitIdentifier, anything
+        /// starting with Quote or Delimit, and Format/Escape helpers whose name says they handle SQL, literals or
+        /// identifiers (FormatLiteral, EscapeSqlString). A bare Escape or Format is not trusted: Regex.Escape and
+        /// string formatting do not protect a query. This goes by name, so a method that is named like a quoter but
+        /// does not quote would hide a real finding.
+        /// </summary>
+        private static bool IsIdentifierQuoter(string name) =>
+            name.StartsWith("Quote", System.StringComparison.Ordinal) || name.StartsWith("Delimit", System.StringComparison.Ordinal) ||
+            (name.StartsWith("Format", System.StringComparison.Ordinal) || name.StartsWith("Escape", System.StringComparison.Ordinal)) &&
+            (name.IndexOf("Literal", System.StringComparison.Ordinal) >= 0 || name.IndexOf("Identifier", System.StringComparison.Ordinal) >= 0 ||
+             name.IndexOf("Sql", System.StringComparison.OrdinalIgnoreCase) >= 0);
 
         // A local counts as quoted when its declaration initializes it from a quoting call, e.g.
         // var q = new SqlCommandBuilder().QuoteIdentifier(name);
@@ -147,8 +158,9 @@ namespace Vektor.Analyzers
             {
                 if (reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax d &&
                     d.Initializer?.Value is Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax call &&
-                    call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax m &&
-                    IsIdentifierQuoter(m.Name.Identifier.ValueText))
+                    (call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax m
+                        ? IsIdentifierQuoter(m.Name.Identifier.ValueText)
+                        : call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax id && IsIdentifierQuoter(id.Identifier.ValueText)))
                     return true;
             }
             return false;
