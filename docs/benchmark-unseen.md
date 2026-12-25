@@ -1,5 +1,7 @@
 # Benchmark: unseen repositories and planted-bug recall
 
+> The first-corpus numbers in [benchmark.md](benchmark.md) were refreshed at `e8a77e9`; this report's own figures are unchanged.
+
 Follow-up to [benchmark.md](benchmark.md), whose caveat was that the rules were tuned on the same repos it measured and
 that no recall was measured. This report adds:
 
