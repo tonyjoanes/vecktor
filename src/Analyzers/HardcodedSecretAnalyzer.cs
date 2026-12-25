@@ -109,9 +109,9 @@ namespace Vektor.Analyzers
 
             var lowerName = name.Replace("_", "").ToLowerInvariant();
             if (!StrongSecretNames.Any(n => lowerName.Contains(n))) return false;
-            // "...KEY" is fine (JWT_SECRET_KEY); a bare descriptive suffix is not.
+            // "...SecretKey" and "...PrivateKey" are fine (JWT_SECRET_KEY); other descriptive suffixes are not.
             foreach (var suffix in DescriptiveSuffixes)
-                if (lowerName.EndsWith(suffix) && !(suffix == "key" && lowerName.EndsWith("secretkey"))) return false;
+                if (lowerName.EndsWith(suffix) && !(suffix == "key" && (lowerName.EndsWith("secretkey") || lowerName.EndsWith("privatekey")))) return false;
 
             var lowerValue = s.ToLowerInvariant();
             if (PlaceholderWords.Any(w => lowerValue.Contains(w))) return false;

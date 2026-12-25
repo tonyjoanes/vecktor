@@ -193,7 +193,8 @@ The `known-gap: yes` markers were removed from all six cases.
 - **SEC002** is skipped in test assemblies, like SEC003-SEC005.
 - **SEC002** does not flag `TypeNameHandling` copied from another settings object (directly or through a local) when that
   object is created in this compilation with `TypeNameHandling` absent or `None`, including creation in a static
-  constructor, and is never assigned again, has no later `TypeNameHandling` assignment, and is not passed as an argument.
+  constructor, and is never assigned again, has no later `TypeNameHandling` assignment, and is not passed as an argument. The settings member must be private or internal; copies from a public or protected
+  member are still flagged because another assembly could change it.
 - **SEC001** also checks app-defined extension methods named `MapGet`/`MapPost`/`MapPut`/`MapDelete`/`MapPatch`/`MapMethods`
   whose receiver is an `IEndpointRouteBuilder`. The framework call inside such a wrapper is not reported separately.
   Plain `Map`, non-extension methods and methods on other receiver types are not treated as wrappers.

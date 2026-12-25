@@ -185,7 +185,7 @@ static class C {
         public Task Sec002_allows_copy_through_local_from_static_constructor_settings() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
 using Newtonsoft.Json;
 static class NewtonsoftJsonMessageSerializer {
-  public static JsonSerializerSettings SerializerSettings;
+  internal static JsonSerializerSettings SerializerSettings;
   static NewtonsoftJsonMessageSerializer() {
     SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None };
   }
@@ -200,5 +200,74 @@ static class Xml {
     return new JsonSerializerSettings { TypeNameHandling = source.TypeNameHandling };
   }
 }");
+
+        // Review follow-ups
+        [Fact]
+        public Task Sec002_still_flags_copy_from_visible_settings_that_other_assemblies_could_change() => Run<InsecureTypeNameHandlingAnalyzer>(Stubs.Newtonsoft + @"
+using Newtonsoft.Json;
+public static class Shared { public static readonly JsonSerializerSettings Source = new JsonSerializerSettings(); }
+class C { object M() => new JsonSerializerSettings { {|#0:TypeNameHandling = Shared.Source.TypeNameHandling|} }; }",
+            D("SEC002").WithLocation(0));
+
+        [Fact]
+        public Task Sec005_flags_letters_only_private_key_values() => Run<HardcodedSecretAnalyzer>(@"
+class C
+{
+    const string PrivateKey = {|#0:""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd""|};
+    const string ClientSecret = {|#1:""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd""|};
+    const string SecretKeyName = ""AbCdEfGhIjKlMnOpQrStUvWxYzAbCd"";
+}",
+            D("SEC005").WithLocation(0).WithArguments("PrivateKey"),
+            D("SEC005").WithLocation(1).WithArguments("ClientSecret"));
+
+        // SEC003: quoting helpers with other names
+        [Fact]
+        public Task Sec003_trusts_literal_and_identifier_helpers_inline_and_through_locals() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
+class Dialect
+{
+  protected static string FormatLiteral(string v) => ""'"" + v.Replace(""'"", ""''"") + ""'"";
+  string DelimitIdentifier(string v) => ""\"""" + v + ""\"""";
+  System.Threading.Tasks.Task M(object db, string table)
+  {
+    var sql = $""SELECT 1 WHERE t = {FormatLiteral(table)}"";
+    var column = DelimitIdentifier(table);
+    var sql2 = ""SELECT "" + column + "" FROM x"";
+    db.ExecuteSqlRaw(sql);
+    db.ExecuteSqlRaw(sql2);
+    return Task.CompletedTask;
+  }
+}");
+
+        [Fact]
+        public Task Sec003_does_not_trust_bare_escape_or_format() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+class Dialect
+{
+  static string Escape(string v) => v;
+  static string Format(string v) => v;
+  void M(object db, string table)
+  {
+    db.ExecuteSqlRaw({|#0:""SELECT "" + Escape(table)|});
+    db.ExecuteSqlRaw({|#1:$""SELECT {Format(table)}""|});
+  }
+}",
+            D("SEC003").WithLocation(0).WithArguments("ExecuteSqlRaw"),
+            D("SEC003").WithLocation(1).WithArguments("ExecuteSqlRaw"));
+
+        [Fact]
+        public Task Sec003_still_flags_an_unquoted_parameter_next_to_a_quoted_one() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+class Dialect
+{
+  static string FormatLiteral(string v) => v;
+  void M(object db, string table, string other)
+  {
+    var sql = $""SELECT {FormatLiteral(table)} FROM {other}"";
+    db.ExecuteSqlRaw({|#0:sql|});
+  }
+}",
+            D("SEC003").WithLocation(0).WithArguments("ExecuteSqlRaw"));
     }
 }
