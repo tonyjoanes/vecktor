@@ -8,4 +8,18 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Vektor.Analyzers'">
     <WarningsAsErrors>$(WarningsAsErrors);SEC001;SEC002;SEC003;SEC004;SEC005</WarningsAsErrors>
   </PropertyGroup>
+
+  <!-- NuGet metadata shared by the two packages (VektorCS.Analyzers, VektorCS.Cli).
+       TODO before publishing: add <PackageLicenseExpression> once a license is chosen and a LICENSE file is committed. -->
+  <PropertyGroup>
+    <Authors>Vektor contributors</Authors>
+    <PackageProjectUrl>https://github.com/tonyjoanes/vecktor</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tonyjoanes/vecktor</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>security;sarif;roslyn;analyzers;dotnet;sast</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 </Project>

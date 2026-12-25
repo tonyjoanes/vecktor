@@ -12,3 +12,24 @@ jobs:
       - run: dotnet pack src/Cli -c Release -o artifacts
       - uses: actions/upload-artifact@v4
         with: { name: nupkg, path: artifacts/*.nupkg }
+
+  # Runs Vektor on this repository and publishes the result to code scanning.
+  self-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build src/Cli -c Release
+      # This repo already references its own analyzers (Directory.Build.props), so don't inject them a second time.
+      - run: dotnet src/Cli/bin/Release/net10.0/vektor.dll scan . --only build --no-inject -o vektor.sarif --fail-on warning
+      - name: Upload SARIF
+        # Fork PRs get a read-only token and cannot upload.
+        if: always() && hashFiles('vektor.sarif') != '' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: vektor.sarif
+          category: vektor-self-scan
