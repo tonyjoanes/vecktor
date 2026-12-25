@@ -11,7 +11,7 @@ internal sealed class ConsoleSummary(TextWriter output, bool color)
 
     private string C(string code, string text) => color ? code + text + Reset : text;
 
-    public void Write(string target, IReadOnlyList<ScannerResult> scanners, IReadOnlyList<Finding> findings, string outputPath, ReachabilityReport? reachability = null, int topRules = 8)
+    public void Write(string target, IReadOnlyList<ScannerResult> scanners, IReadOnlyList<Finding> findings, string outputPath, ReachabilityReport? reachability = null, int topRules = 8, string? baselineNote = null)
     {
         output.WriteLine();
         output.WriteLine(C(Bold, $"Vektor scan · {target}"));
@@ -48,6 +48,12 @@ internal sealed class ConsoleSummary(TextWriter output, bool color)
                 var where = first.Uri is null ? "" : $"{first.Uri}{(first.Line is { } l ? ":" + l : "")}";
                 output.WriteLine($"  {Level(group.Key.Level),-9} {group.Key.RuleId,-18} ×{group.Count(),-4} {C(Gray, where)}");
             }
+        }
+
+        if (baselineNote is not null)
+        {
+            output.WriteLine();
+            output.WriteLine(C(Dim, baselineNote));
         }
 
         output.WriteLine();

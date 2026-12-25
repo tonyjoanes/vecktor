@@ -33,6 +33,8 @@ namespace Vektor.Cli
                   --osv-path, --semgrep-path, --gitleaks-path <file>   tool locations
                   --semgrep-config <cfg> Semgrep ruleset (default: p/default)
                   --no-reachability      report every CVE OSV-Scanner finds, without checking whether code uses the package
+                  --baseline <file>      only new findings count: ones recorded in the baseline are marked unchanged and don't fail the build
+                  --write-baseline <file>  record every current finding as accepted (exit code ignores findings)
                   --no-color             plain output
               -v, --verbose
 
