@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Vektor.Cli.Baseline;
 using Vektor.Cli.Reporting;
 using Vektor.Cli.Sarif;
 using Vektor.Cli.Scanners;
@@ -25,6 +26,14 @@ internal sealed class ScanCommand(
             return ExitCodes.Usage;
         }
         var root = Directory.Exists(target) ? target : Path.GetDirectoryName(target)!;
+
+        // Fail fast: a bad baseline should not cost a full scan.
+        BaselineFile? baseline = null;
+        if (options.BaselinePath is not null)
+        {
+            try { baseline = BaselineFile.Load(options.BaselinePath); }
+            catch (InvalidDataException e) { stderr.WriteLine($"vektor: {e.Message}"); return ExitCodes.Usage; }
+        }
         var workDir = Path.Combine(Path.GetTempPath(), "vektor-" + Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(workDir);
 
@@ -55,12 +64,32 @@ internal sealed class ScanCommand(
                     runs.Add(normalizer.Normalize(run, r.Key, r.Key == "build" ? f => buildRules.IsMatch(f.RuleId) : null, dropBuildOutput: r.Key != "osv"));
 
             var merged = SarifMerger.Merge(runs);
+
+            // Stable identities let findings be compared across scans, and let a baseline hide what already exists.
+            var all = new Fingerprinter(root).Compute(merged);
+            var outcome = baseline is null ? null : BaselineComparer.Compare(baseline, all);
+            BaselineComparer.Annotate(all, outcome);
             SarifIo.Save(merged, options.Output);
 
-            var findings = FindingReader.Read(merged).ToList();
-            var color = colorAllowed && !options.NoColor;
-            new ConsoleSummary(stdout, color).Write(options.Path, results, findings, options.Output, reachability);
+            string? baselineNote = null;
+            if (options.WriteBaselinePath is not null)
+            {
+                BaselineFile.FromFindings(all).Save(options.WriteBaselinePath, typeof(ScanCommand).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
+                baselineNote = $"Baseline written: {all.Count} finding{(all.Count == 1 ? "" : "s")} accepted in {options.WriteBaselinePath}";
+            }
+            else if (outcome is not null)
+            {
+                baselineNote = $"Baseline: {outcome.New.Count} new, {outcome.Existing.Count} existing (hidden)" +
+                               (outcome.Fixed > 0 ? $", {outcome.Fixed} fixed since the baseline was written (run with --write-baseline to update it)" : "");
+            }
 
+            // Only new findings are shown and can fail the build; with --write-baseline everything is accepted.
+            var findings = (outcome is null ? all : outcome.New).Select(f => f.Finding).ToList();
+            var color = colorAllowed && !options.NoColor;
+            new ConsoleSummary(stdout, color).Write(options.Path, results, findings, options.Output, reachability, baselineNote: baselineNote);
+
+            if (options.WriteBaselinePath is not null)
+                return results.All(r => r.Status != ScanStatus.Ok) || results.Any(r => r.Status == ScanStatus.Failed) ? ExitCodes.ToolFailure : ExitCodes.Ok;
             if (results.All(r => r.Status != ScanStatus.Ok)) return ExitCodes.ToolFailure;
             if (options.FailOn != Severity.None && findings.Any(f => ConsoleSummary.Rank(f.Level) >= (int)options.FailOn))
                 return ExitCodes.FindingsAtOrAboveThreshold;

@@ -63,6 +63,28 @@ Every result carries `properties.reachability`, and reachable ones list their us
 "reachable" means "your code uses this package", not "your code calls the vulnerable method". If the analysis can't
 run (no solution found, load failure) every CVE is reported as found, never silently downgraded.
 
+## Adopting it on an existing codebase: baselines
+
+On a codebase that already has findings, a scan that fails on all of them gets switched off on day one. A baseline
+records what exists today so only **new** findings count:
+
+```
+vektor scan --write-baseline vektor-baseline.json      # accept everything found now (exit code ignores findings)
+git add vektor-baseline.json                           # review and commit it like code
+vektor scan --baseline vektor-baseline.json --fail-on warning    # in CI: fails only on findings not in the baseline
+```
+
+- Each finding has a fingerprint made from the rule, the file and the text of the flagged line with string contents blanked,
+  not its line number, so adding code above a finding doesn't make it look new. Changing the flagged line itself does.
+- The baseline stores fingerprints and locations only, never messages or code, so it can't leak a secret. Secret findings
+  (Gitleaks) are fingerprinted by rule, file and order only.
+- In the SARIF file every result carries `partialFingerprints["vektor/v1"]`. With `--baseline`, results are marked
+  `baselineState` `new` or `unchanged`, and unchanged ones get an `external` suppression. Whether GitHub code scanning hides
+  suppressed results on upload has not been verified.
+- Findings you have fixed are reported ("N fixed"); re-run `--write-baseline` to drop them from the file.
+- Limits: moving code to another file, or editing the flagged line, makes the finding look new once; a dependency finding
+  is identified by its advisory and package version, so upgrading the package to another vulnerable version also looks new.
+
 ## Installing the other scanners
 
 ```
