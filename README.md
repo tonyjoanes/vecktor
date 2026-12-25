@@ -95,3 +95,7 @@ Drop-in pipelines live in [`build/ci-templates/`](build/ci-templates):
 Both install the tool, run `vektor scan -o vektor.sarif --fail-on error`, and publish the SARIF even when the scan fails the
 build. They assume `VektorCS.Cli` is on NuGet.org (not yet published); the YAML syntax has been parsed but the pipelines have
 not been run on the real platforms.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
