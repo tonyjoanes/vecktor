@@ -9,10 +9,10 @@
     <WarningsAsErrors>$(WarningsAsErrors);SEC001;SEC002;SEC003;SEC004;SEC005</WarningsAsErrors>
   </PropertyGroup>
 
-  <!-- NuGet metadata shared by the two packages (VektorCS.Analyzers, VektorCS.Cli).
-       TODO before publishing: add <PackageLicenseExpression> once a license is chosen and a LICENSE file is committed. -->
+  <!-- NuGet metadata shared by the two packages (VektorCS.Analyzers, VektorCS.Cli). -->
   <PropertyGroup>
     <Authors>Vektor contributors</Authors>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/tonyjoanes/vecktor</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tonyjoanes/vecktor</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

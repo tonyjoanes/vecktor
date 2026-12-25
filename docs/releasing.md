@@ -4,8 +4,7 @@ Packages: `VektorCS.Analyzers` (the Roslyn rules and code fixes) and `VektorCS.C
 
 ## One-time setup (repo owner)
 
-1. Choose a license, commit a `LICENSE` file, and add `<PackageLicenseExpression>` (for example `MIT` or `Apache-2.0`) to
-   `Directory.Build.props`. Without it the packages have no license metadata.
+1. The license is Apache-2.0 (`LICENSE`, and `PackageLicenseExpression` in `Directory.Build.props`).
 2. In **Settings → Environments**, create an environment named `nuget` and add yourself as a required reviewer.
 3. On that environment, add the secret `NUGET_API_KEY`: a NuGet.org API key scoped to push only, for just these two package
    ids. Never put the key in the repo or in a workflow file.
