@@ -164,6 +164,47 @@ public class BaselineTests : IDisposable
         Assert.Equal(new[] { ("A.cs", "SEC003", (int?)1), ("B.cs", "SEC005", 1), ("B.cs", "SEC005", 2) }, files);
     }
 
+    [Fact]
+    public void Fingerprints_and_baseline_paths_do_not_depend_on_which_folder_was_scanned()
+    {
+        // A repository with the project in a subfolder: scanning the repo root and scanning the subfolder must agree.
+        Directory.CreateDirectory(Path.Combine(_dir, ".git"));
+        Directory.CreateDirectory(Path.Combine(_dir, "src"));
+        File.WriteAllLines(Path.Combine(_dir, "src", "A.cs"), new[] { "string pw = \"x\";" });
+
+        FingerprintedFinding One(string scanRoot, string uri) =>
+            new Fingerprinter(scanRoot).Compute(SarifMerger.Merge(new[] { new SarifNormalizer(scanRoot).Normalize(Sarifs.Run("Compiler", ("SEC005", uri, 1, "warning")), "build", null) })).Single();
+
+        var fromRepo = One(_dir, "src/A.cs");
+        var fromSub = One(Path.Combine(_dir, "src"), "A.cs");
+
+        Assert.Equal(fromRepo.Fingerprint, fromSub.Fingerprint);
+        Assert.Equal("src/A.cs", fromRepo.Path);
+        Assert.Equal("src/A.cs", fromSub.Path);
+    }
+
+    [Fact]
+    public async Task A_baseline_written_from_the_repo_root_works_when_scanning_a_subfolder()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, ".git"));
+        Directory.CreateDirectory(Path.Combine(_dir, "src"));
+        File.WriteAllLines(Path.Combine(_dir, "src", "A.cs"), new[] { "string pw = \"x\";" });
+
+        Task<int> Scan(string path, string uri, params string[] extra) => Entry.RunAsync(
+            new[] { "scan", path, "-o", Output, "--no-color", "--fail-on", "warning" }.Concat(extra).ToArray(), _out, _err,
+            new FakeRunner(_ => new ProcessResult(0, "", "")), new FakeLocator(), "/none", false, new IScanner[] { Build(("SEC005", uri, 1, "warning")) });
+
+        Assert.Equal(0, await Scan(_dir, "src/A.cs", "--write-baseline", BaselinePath));
+        Assert.Equal(0, await Scan(Path.Combine(_dir, "src"), "A.cs", "--baseline", BaselinePath));
+        Assert.Contains("0 new, 1 existing", _out.ToString());
+    }
+
+    [Fact]
+    public void Without_a_git_folder_paths_are_relative_to_the_scan_root()
+    {
+        Assert.Equal("", Fingerprinter.RepoPrefix(_dir));
+    }
+
     private sealed class CountingScanner(Action onRun) : IScanner
     {
         public string Key => "build";

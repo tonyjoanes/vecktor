@@ -16,7 +16,7 @@ internal sealed class BaselineFile
     public BaselineFile(IReadOnlyList<BaselineEntry> entries) => Entries = entries;
 
     public static BaselineFile FromFindings(IEnumerable<FingerprintedFinding> findings) =>
-        new(findings.Select(f => new BaselineEntry(f.Fingerprint, f.Finding.RuleId, f.Finding.Uri ?? "", f.Finding.Line))
+        new(findings.Select(f => new BaselineEntry(f.Fingerprint, f.Finding.RuleId, f.Path, f.Finding.Line))
             .OrderBy(e => e.File, StringComparer.Ordinal).ThenBy(e => e.Rule, StringComparer.Ordinal).ThenBy(e => e.Line ?? 0).ThenBy(e => e.Fingerprint, StringComparer.Ordinal)
             .ToList());
 

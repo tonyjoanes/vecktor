@@ -6,7 +6,8 @@ using Vektor.Cli.Sarif;
 
 namespace Vektor.Cli.Baseline;
 
-internal sealed record FingerprintedFinding(JsonObject Result, Finding Finding, string Fingerprint);
+/// <summary><paramref name="Path"/> is relative to the repository root, whatever folder was scanned.</summary>
+internal sealed record FingerprintedFinding(JsonObject Result, Finding Finding, string Fingerprint, string Path);
 
 /// <summary>
 /// Gives every finding an identity that survives unrelated edits. Line numbers are not part of it: for code findings it
@@ -25,6 +26,20 @@ internal sealed class Fingerprinter(string root)
 
     private readonly Dictionary<string, string[]?> _files = new();
 
+    // Paths in a baseline are relative to the repository root, so `vektor scan .` and `vektor scan src/App.sln` agree.
+    private readonly string _prefix = RepoPrefix(root);
+
+    internal static string RepoPrefix(string scanRoot)
+    {
+        for (var dir = new DirectoryInfo(Path.GetFullPath(scanRoot)); dir is not null; dir = dir.Parent)
+            if (Directory.Exists(Path.Combine(dir.FullName, ".git")) || File.Exists(Path.Combine(dir.FullName, ".git")))
+            {
+                var relative = Path.GetRelativePath(dir.FullName, Path.GetFullPath(scanRoot)).Replace('\\', '/');
+                return relative == "." ? "" : relative.TrimEnd('/') + "/";
+            }
+        return "";
+    }
+
     public IReadOnlyList<FingerprintedFinding> Compute(JsonObject log)
     {
         var items = FindingReader.ReadWithNodes(log).Select((x, i) => (x.Result, x.Finding, Index: i, Key: BaseKey(x.Finding))).ToList();
@@ -35,9 +50,15 @@ internal sealed class Fingerprinter(string root)
         {
             int ordinal = 0;
             foreach (var item in group.OrderBy(x => x.Finding.Line ?? 0).ThenBy(x => x.Index))
-                result[item.Index] = new FingerprintedFinding(item.Result, item.Finding, Hash(item.Key + "\n" + ordinal++));
+                result[item.Index] = new FingerprintedFinding(item.Result, item.Finding, Hash(item.Key + "\n" + ordinal++), RepoPath(item.Finding));
         }
         return result;
+    }
+
+    private string RepoPath(Finding f)
+    {
+        var uri = (f.Uri ?? "").Replace('\\', '/');
+        return uri.Length == 0 ? "" : _prefix + uri;
     }
 
     internal static string Hash(string text) =>
@@ -46,7 +67,7 @@ internal sealed class Fingerprinter(string root)
     private string BaseKey(Finding f)
     {
         var uri = (f.Uri ?? "").Replace('\\', '/');
-        return string.Join("\n", f.Source, f.RuleId, uri, Discriminator(f, uri));
+        return string.Join("\n", f.Source, f.RuleId, RepoPath(f), Discriminator(f, uri));
     }
 
     private string Discriminator(Finding f, string uri)
