@@ -82,6 +82,9 @@ vektor scan --baseline vektor-baseline.json --fail-on warning    # in CI: fails 
   `baselineState` `new` or `unchanged`, and unchanged ones get an `external` suppression. Whether GitHub code scanning hides
   suppressed results on upload has not been verified.
 - Findings you have fixed are reported ("N fixed"); re-run `--write-baseline` to drop them from the file.
+- **Run it the same way every time.** File paths in the baseline are relative to the folder being scanned (the solution's
+  folder, or the path you pass), so `vektor scan .` and `vektor scan src/App.sln` produce different baselines. Pick one command
+  and use it both locally and in CI.
 - Limits: moving code to another file, or editing the flagged line, makes the finding look new once; a dependency finding
   is identified by its advisory and package version, so upgrading the package to another vulnerable version also looks new.
 
