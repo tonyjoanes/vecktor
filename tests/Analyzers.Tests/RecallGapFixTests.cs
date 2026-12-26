@@ -269,5 +269,46 @@ class Dialect
   }
 }",
             D("SEC003").WithLocation(0).WithArguments("ExecuteSqlRaw"));
+
+        // SEC003: string.Join over quoting calls
+        [Fact]
+        public Task Sec003_trusts_a_join_of_quoted_items() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
+class Dialect
+{
+  string DelimitIdentifier(string v) => v;
+  void M(object db, string[] names, string a, string b)
+  {
+    var cols = string.Join("", "", names.Select(x => DelimitIdentifier(x)));
+    var arr = string.Join("", "", names.Select(x => DelimitIdentifier(x)!).ToArray());
+    var two = string.Join("", "", DelimitIdentifier(a), DelimitIdentifier(b));
+    db.ExecuteSqlRaw(""SELECT "" + cols + "" FROM t"");
+    db.ExecuteSqlRaw(""SELECT "" + arr + "" FROM t"");
+    db.ExecuteSqlRaw(""SELECT "" + two + "" FROM t"");
+  }
+}");
+
+        [Fact]
+        public Task Sec003_does_not_trust_a_join_of_unquoted_or_mixed_items() => Run<SqlInjectionAnalyzer>(Stubs.Sql + @"
+using Microsoft.EntityFrameworkCore;
+using System.Linq;
+class Dialect
+{
+  string DelimitIdentifier(string v) => v;
+  void M(object db, string[] names, string a, string b)
+  {
+    var raw = string.Join("", "", names);
+    var selectedRaw = string.Join("", "", names.Select(x => x + ""!""));
+    var mixed = string.Join("", "", DelimitIdentifier(a), b);
+    var notAJoin = names.Select(x => DelimitIdentifier(x)).First();
+    db.ExecuteSqlRaw({|#0:""SELECT "" + raw + "" FROM t""|});
+    db.ExecuteSqlRaw({|#1:""SELECT "" + selectedRaw + "" FROM t""|});
+    db.ExecuteSqlRaw({|#2:""SELECT "" + mixed + "" FROM t""|});
+  }
+}",
+            D("SEC003").WithLocation(0).WithArguments("ExecuteSqlRaw"),
+            D("SEC003").WithLocation(1).WithArguments("ExecuteSqlRaw"),
+            D("SEC003").WithLocation(2).WithArguments("ExecuteSqlRaw"));
     }
 }

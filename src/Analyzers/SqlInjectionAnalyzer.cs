@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -151,17 +152,55 @@ namespace Vektor.Analyzers
              name.IndexOf("Sql", System.StringComparison.OrdinalIgnoreCase) >= 0);
 
         // A local counts as quoted when its declaration initializes it from a quoting call, e.g.
-        // var q = new SqlCommandBuilder().QuoteIdentifier(name);
+        //   var q = new SqlCommandBuilder().QuoteIdentifier(name);
+        // or from a string.Join whose items are all quoting calls, e.g.
+        //   var cols = string.Join(", ", props.Select(p => helper.DelimitIdentifier(p.Name)));
         private static bool IsAssignedFromQuoter(ILocalSymbol local)
         {
             foreach (var reference in local.DeclaringSyntaxReferences)
             {
                 if (reference.GetSyntax() is Microsoft.CodeAnalysis.CSharp.Syntax.VariableDeclaratorSyntax d &&
                     d.Initializer?.Value is Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax call &&
-                    (call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax m
-                        ? IsIdentifierQuoter(m.Name.Identifier.ValueText)
-                        : call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax id && IsIdentifierQuoter(id.Identifier.ValueText)))
+                    (IsQuoterCall(call) || IsQuotingJoin(call)))
                     return true;
+            }
+            return false;
+        }
+
+        private static bool IsQuoterCall(Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax call) =>
+            call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax m
+                ? IsIdentifierQuoter(m.Name.Identifier.ValueText)
+                : call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax id && IsIdentifierQuoter(id.Identifier.ValueText);
+
+        // string.Join(separator, items): safe when every item is a quoting call, or the items come from a Select
+        // whose projection is a quoting call (optionally followed by ToArray/ToList). Anything else is not trusted.
+        private static bool IsQuotingJoin(Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax call)
+        {
+            if (call.Expression is not Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Join" } join ||
+                join.Expression.ToString() is not ("string" or "String" or "System.String")) return false;
+            var items = call.ArgumentList.Arguments.Skip(1).Select(a => a.Expression).ToList();
+            return items.Count > 0 && items.All(IsQuotedItems);
+        }
+
+        private static bool IsQuotedItems(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax e)
+        {
+            while (e is Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax
+                   {
+                       Expression: Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ToArray" or "ToList" } toList,
+                       ArgumentList.Arguments.Count: 0,
+                   })
+                e = toList.Expression;
+
+            if (e is not Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax inv) return false;
+            if (IsQuoterCall(inv)) return true;
+            if (inv.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Select" } &&
+                inv.ArgumentList.Arguments.LastOrDefault()?.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.LambdaExpressionSyntax lambda)
+            {
+                var body = lambda.ExpressionBody as Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax;
+                while (body is Microsoft.CodeAnalysis.CSharp.Syntax.ParenthesizedExpressionSyntax p) body = p.Expression;
+                // The null-forgiving `!` after a quoting call is still a quoting call.
+                while (body is Microsoft.CodeAnalysis.CSharp.Syntax.PostfixUnaryExpressionSyntax post) body = post.Operand;
+                return body is Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax q && IsQuoterCall(q);
             }
             return false;
         }
